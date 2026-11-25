@@ -73,6 +73,12 @@
   .diffs button b{display:block;font-size:26px}
   .algo{margin-top:18px;background:#f1f6fb;border-left:4px solid var(--blue);padding:12px 16px;font-size:15px}
   .algo small{display:block;color:var(--muted);font-size:12px;margin-top:4px}
+  .apercu{background:#f1f6fb;border-radius:6px;padding:12px 16px;font-size:14px;grid-column:span 2}
+  .apercu b{font-size:18px} .apercu .warn{color:var(--red);font-weight:700}
+  .bigmets{display:flex;align-items:baseline;gap:14px;margin:10px 0 18px;flex-wrap:wrap}
+  .bigmets b{font-size:56px;color:var(--navy)} .bigmets span{color:var(--muted)}
+  .calc{font-size:13px;color:var(--muted);background:#f6f7f9;padding:10px 14px;border-radius:6px;margin-bottom:18px}
+  table.mini{border-collapse:collapse} table.mini td,table.mini th{padding:4px 10px;border-bottom:1px solid var(--line);text-align:center}
   details{margin-top:10px} summary{cursor:pointer;color:var(--muted);font-size:13px}
   pre{background:#1f2130;color:#b9f6ca;padding:10px;height:170px;overflow:auto;font-size:11px;white-space:pre-wrap;margin:8px 0 0;border-radius:4px}
   .toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:#222;color:#fff;padding:12px 20px;border-radius:6px;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90%;text-align:center;z-index:9}
@@ -87,7 +93,7 @@
     .diffs{grid-template-columns:1fr} .diffs button{display:flex;align-items:center;gap:14px;padding:12px 16px;text-align:left;font-size:16px}
     .diffs button b{font-size:22px;display:inline}
     .urgence{font-size:22px;padding:18px;position:sticky;bottom:10px}
-    .resume table{font-size:12px} .resume th,.resume td{padding:6px 3px}
+    .resume table{font-size:11px} .apercu{grid-column:auto} .bigmets b{font-size:42px} .resume{overflow-x:auto} .resume th,.resume td{padding:6px 3px}
     .go{width:100%}
   }
 </style>
@@ -97,33 +103,31 @@
   <h1>CardioTest → DigiStep</h1><span class="tag">Simulateur de démonstration</span>
   <span class="sp"></span>
   <div class="bt"><span>Step :</span><span id="etatStep" class="etat">○ non connecté</span><button class="btn" id="btnStep">Connecter</button></div>
-  <div class="bt"><span>Capteurs :</span><span id="etatCad" class="etat">○ —</span><button class="btn sec" id="btnCad" title="Seulement si les capteurs de cadence sont sur une autre carte ESP32">Connecter</button></div>
 </header>
 
 <main>
   <!-- ======== ÉCRAN 1 : DONNÉES REÇUES DE CARDIOTEST ======== -->
   <div id="ecranParam">
     <div class="card">
-      <h2>Données transmises par CardioTest</h2>
-      <p class="hint">Seule la <b>série 1</b> vient du questionnaire CardioTest. Les séries suivantes sont calculées à partir de la difficulté ressentie par l'utilisateur à la fin de chaque série.</p>
+      <h2>Donnée transmise par CardioTest</h2>
+      <p class="hint">Le questionnaire CardioTest donne les <b>METs estimés</b>. Tout le reste est calculé avec l'algorithme de D. Mercier : cadence de chaque palier, puissance, et hauteur du step (calculée à 0,2 cm près).</p>
       <div class="grid3">
-        <div><label>Hauteur série 1</label><input type="number" id="h1" value="150" min="130" max="380" step="5"><div class="unit">mm</div></div>
-        <div><label>Fréquence finale estimée</label><input type="number" id="cadFinale" value="120" min="20" max="400"><div class="unit">mouvements / min, issue du questionnaire</div></div>
-        <div><label>Fréquence série 1</label><input type="number" id="cad" value="60" min="10" max="200"><div class="unit">= fréquence finale ÷ 2 (calculée, modifiable)</div></div>
+        <div><label>METs estimés</label><input type="number" id="mets" value="7.7" min="2" max="16" step="0.1"><div class="unit">issus du questionnaire (2 à 16)</div></div>
+        <div class="apercu" id="apercu"></div>
       </div>
+      <details style="margin-top:14px"><summary>Voir les cadences prévues pour les 7 paliers</summary><div id="tabCad" style="margin-top:8px;font-size:13px"></div></details>
     </div>
 
     <div class="card">
-      <h2>Rythme et déroulé</h2>
-      <p class="hint">La fréquence est envoyée une seule fois au step par série : c'est l'ESP32 qui fait clignoter les LED avec sa propre horloge. 4 mouvements = 1 montée.</p>
+      <h2>Déroulé</h2>
+      <p class="hint">Protocole 45/30 : 45 s d'effort, puis 30 s entre deux paliers (20 s pour répondre à la question de difficulté, 10 s pour régler la hauteur). La cadence est envoyée une seule fois au step par palier : c'est l'ESP32 qui fait clignoter les LED.</p>
       <div class="grid">
-        <div><label>Nombre max de séries</label><input type="number" id="nbMax" value="4" min="1" max="10"><div class="unit">le test s'arrête avant si « Très difficile »</div></div>
-        <div><label>Durée d'une série</label><input type="number" id="dSerie" value="180" min="10" max="900"><div class="unit">secondes</div></div>
-        <div><label>Récupération</label><input type="number" id="dPause" value="60" min="0" max="600"><div class="unit">secondes après la réponse (le step se règle pendant ce temps)</div></div>
-        <div><label>Préparation</label><input type="number" id="dPrep" value="10" min="3" max="60"><div class="unit">secondes avant chaque série</div></div>
+        <div><label>Effort par palier</label><input type="number" id="dSerie" value="45" min="5" max="300"><div class="unit">secondes</div></div>
+        <div><label>Entre deux paliers</label><input type="number" id="dPause" value="30" min="5" max="300"><div class="unit">secondes (question + réglage)</div></div>
+        <div><label>Préparation</label><input type="number" id="dPrep" value="10" min="3" max="60"><div class="unit">secondes avant le palier 1</div></div>
+        <div><label>Tolérance cadence</label><input type="number" id="tol" value="5" min="1" max="30"><div class="unit">% d'écart accepté</div></div>
       </div>
       <div class="grid3" style="margin-top:14px">
-        <div><label>Tolérance cadence</label><input type="number" id="tol" value="5" min="1" max="30"><div class="unit">% d'écart accepté</div></div>
         <div><label>Position basse (urgence)</label><input type="number" id="hBas" value="130" min="130" max="380"><div class="unit">mm</div></div>
         <div><label>Délai max de réglage</label><input type="number" id="tMax" value="30" min="5" max="120"><div class="unit">secondes pour atteindre la hauteur</div></div>
       </div>
@@ -152,16 +156,16 @@
       </div>
       <div class="bloc">
         <div class="kv"><span class="titre">Hauteur du step</span><span><b id="vHaut">—</b><span class="u">/ <span id="vHautCible">—</span> mm</span></span></div>
-        <div class="kv"><span class="titre">Cadence cible</span><span><b id="vCible">—</b><span class="u">mvt/min</span></span></div>
-        <div class="kv"><span class="titre">Cadence réelle</span><span><b id="vReel">—</b><span class="u">mvt/min</span></span></div>
+        <div class="kv"><span class="titre">Cadence cible</span><span><b id="vCible">—</b><span class="u">mpm</span></span></div>
+        <div class="kv"><span class="titre">Cadence réelle</span><span><b id="vReel">—</b><span class="u">mpm</span></span></div>
         <div class="ecart"><i id="aiguille"></i></div>
         <div class="ecartlib"><span>Trop lent</span><span>Bon rythme</span><span>Trop rapide</span></div>
         <div class="verdict" id="verdict"></div>
       </div>
     </div>
     <div class="bloc" id="blocDiff" style="display:none;margin-top:20px">
-      <h2 style="text-align:center;margin-bottom:4px">Quelle était la difficulté de cette série ?</h2>
-      <p class="hint" style="text-align:center">Série <span id="diffNum"></span> terminée — touchez votre ressenti</p>
+      <h2 style="text-align:center;margin-bottom:4px" id="diffTitre">Quelle était la difficulté de ce palier ?</h2>
+      <p class="hint" style="text-align:center" id="diffSous"></p>
       <div class="diffs" id="diffs"></div>
       <div class="algo" id="algoRes" style="display:none"></div>
     </div>
@@ -174,7 +178,8 @@
     <div class="card resume">
       <h2 id="finTitre">Test terminé</h2>
       <p class="hint" id="finSous"></p>
-      <table><thead><tr><th>Série</th><th>Hauteur</th><th>Cadence cible</th><th>Cadence moyenne</th><th>Temps dans la tolérance</th><th>Difficulté ressentie</th></tr></thead><tbody id="tabRes"></tbody></table>
+      <div id="finMets"></div>
+      <table><thead><tr><th>Palier</th><th>Hauteur</th><th>Cadence cible</th><th>W/kg</th><th>METs palier</th><th>Cadence moyenne</th><th>Dans la tolérance</th><th>Temps</th><th>Difficulté</th></tr></thead><tbody id="tabRes"></tbody></table>
       <div class="row" style="margin-top:20px">
         <button class="go" id="btnRetour">↺ Nouveau test</button>
         <button class="btn" style="border:2px solid var(--line)" id="btnCsv">Exporter les mesures (CSV)</button>
@@ -190,7 +195,7 @@
    Application → ESP32
      H<mm>   aller à la hauteur (ex. H200)               [existant]
      S       stopper le moteur                            [existant]
-     C<n>    lancer LED + mesure à n mouvements/min ; C0 = arrêt   [nouveau]
+     C<n>    lancer LED + mesure à n mpm (mouvements/min) ; C0 = arrêt   [nouveau]
      U       urgence : stop, LED éteintes, descente en position basse [nouveau]
    ESP32 → Application
      POS:<mm>   ETAT:MONTEE|DESCENTE|ATTEINT|STOP|URGENCE   ERR:<texte>
@@ -198,6 +203,123 @@
    Compatibilité : les messages des firmwares cadence existants
      "Cadence actuelle: 64 mpm" / "Cadence moyenne: 64 mpm" sont aussi compris.
    ===================================================================== */
+/* =====================================================================
+   ALGORITHME D. MERCIER — portage JavaScript
+   Sources : AlgoCalculCadencesHauteurs.py + « Calculateur Évaluation Simple.xlsx »
+   Entrée : METs estimés par le questionnaire CardioTest.
+   Dans la version finale, ce calcul sera fait par CardioTest ; le step ne reçoit
+   que H<mm> (hauteur) et C<mpm> (cadence).
+   ===================================================================== */
+const MERCIER = (() => {
+  const FACTEUR = 3.2785765513472906;       // METs / (W/kg)
+  const PART_PALIER1 = 0.5;                 // 1er palier = 50 % de la PMA estimée
+  const H_MIN_CM = 12, H_MAX_CM = 37;       // bornes de recherche (DigiStep)
+  const PRECISION_CM = 0.2;                 // « DS4H précis à 0,2 cm près »
+
+  // Cadence (mpm) de chacun des 7 paliers = polynôme de degré 6 en METs estimés
+  const COEFFS_CADENCE = [
+    [-25.85453,   29.89487,     -6.125172, 0.8673464, -0.07134124, 0.002988333,   -4.840388e-05],
+    [-0.8981204,  6.099924,     3.068479,  -0.5457604, 0.03633188, -0.00101915,   9.861396e-06],
+    [-1.957854,   9.760508,     2.8433,    -0.465082,  0.02470339, -0.0003647146, -2.617139e-06],
+    [13.78237,    -0.007741274, 7.115367,  -1.145141,  0.07702641, -0.002240383,  2.190576e-05],
+    [61.73991,    -47.60998,    25.23156,  -3.989629,  0.2877864,  -0.00948778,   0.0001139852],
+    [128.7486,    -110.6745,    48.12406,  -7.967379,  0.6364433,  -0.02423441,   0.0003525337],
+    [179.4138,    -157.1624,    64.93201,  -10.89681,  0.894377,   -0.03518969,   0.0005303735]
+  ];
+
+  // Échelle de Borg 0–10 : % d'augmentation de puissance et facteur de difficulté final
+  const AUGMENTATION = [1.50, 1.45, 1.40, 1.35, 1.30, 1.25, 1.20, 1.15, 1.10, 1.05, 1.00];
+  const facteurDifficulte = b => 1.53547019 - 0.090359426 * b + 0.00368124068 * b * b;
+
+  // Les 7 niveaux affichés dans l'appli = indices 2 à 8 de l'échelle de Borg
+  const NIVEAUX = [
+    { borg:2, lib:"Très facile",      coul:"#1b6e3c" },
+    { borg:3, lib:"Facile",           coul:"#2fa65a" },
+    { borg:4, lib:"Assez facile",     coul:"#8cc63f" },
+    { borg:5, lib:"Moyen",            coul:"#e0b400" },
+    { borg:6, lib:"Un peu difficile", coul:"#f08a1c" },
+    { borg:7, lib:"Difficile",        coul:"#d9481f" },
+    { borg:8, lib:"Très difficile",   coul:"#9e1a1a" }
+  ];
+
+  const poly = (c, x) => c.reduce((s, ci, i) => s + ci * Math.pow(x, i), 0);
+  const cadences = mets => COEFFS_CADENCE.map(c => poly(c, mets));
+
+  // Formule « W/kg & hauteur -> mpm » (ligne 31 de l'Excel)
+  function mpm(P, h) {
+    const a = -8.87014177e-8*h**6 + 0.0000124148793*h**5 - 0.000733581462*h**4 + 0.0241792239*h**3
+              - 0.494132686*h**2 + 6.33514835*h - 39.2194892;
+    const b = 9.01615735e-8*h**6 - 0.0000135926142*h**5 + 0.00089102288*h**4 - 0.0341306474*h**3
+              + 0.875934541*h**2 - 16.2420207*h + 202.127323;
+    return P * P * a + P * b;
+  }
+
+  // Hauteur (cm) telle que mpm(P, h) = cadence, par dichotomie entre 12 et 37 cm.
+  // Si aucune hauteur de la plage ne convient, on prend la borne la plus proche (et on le signale).
+  function hauteur(P, cadence) {
+    const f = h => mpm(P, h) - cadence;
+    let a = H_MIN_CM, b = H_MAX_CM, fa = f(a), fb = f(b);
+    if (fa * fb > 0) {
+      const borne = Math.abs(fa) < Math.abs(fb) ? a : b;
+      return { cm: borne, horsPlage: true };
+    }
+    for (let i = 0; i < 1000 && (b - a) > 0.01; i++) {
+      const m = (a + b) / 2, fm = f(m);
+      if (fm === 0) { a = b = m; break; }
+      if (fa * fm > 0) { a = m; fa = fm; } else b = m;
+    }
+    const cm = Math.round(((a + b) / 2) / PRECISION_CM) * PRECISION_CM;
+    return { cm: +cm.toFixed(1), horsPlage: false };
+  }
+
+  // Critères d'arrêt après la réponse au palier n (1..7)
+  function doitArreter(mets, borg, palier) {
+    if (palier >= 7) return "7 paliers effectués";
+    if (mets < 5 && borg >= 6) return "METs estimés < 5 et difficulté « Un peu difficile » ou plus";
+    if (mets >= 5 && mets < 10 && borg >= 7) return "METs estimés entre 5 et 10 et difficulté « Difficile » ou plus";
+    if (mets >= 10 && borg >= 8) return "METs estimés ≥ 10 et difficulté « Très difficile »";
+    return null;
+  }
+
+  // Plan d'un test : palier 1 connu dès le départ, les suivants après chaque réponse
+  function demarrer(mets) {
+    const cad = cadences(mets);
+    const pmae = (mets - 1) / FACTEUR;
+    const P1 = pmae * PART_PALIER1;
+    return { mets, pmae, cadences: cad, paliers: [palier(1, P1, cad[0])] };
+  }
+  function palier(n, P, cadence) {
+    const h = hauteur(P, cadence);
+    return { n, puissance: P, metsPalier: P * FACTEUR + 1, cadence, hauteurCm: h.cm, horsPlage: h.horsPlage };
+  }
+  // Après la réponse au palier courant : renvoie le palier suivant, ou null si le test s'arrête
+  function suivant(plan, borg) {
+    const dernier = plan.paliers[plan.paliers.length - 1];
+    dernier.borg = borg;
+    const arret = doitArreter(plan.mets, borg, dernier.n);
+    if (arret) { plan.arret = arret; return null; }
+    const P = dernier.puissance * AUGMENTATION[borg];
+    const p = palier(dernier.n + 1, P, plan.cadences[dernier.n]);
+    plan.paliers.push(p);
+    return p;
+  }
+
+  // METs finaux. tempsDernier = secondes faites sur le dernier palier (0–45, 0 à 12 s comptent comme 12 s)
+  function resultat(plan, tempsDernier, borgDernier) {
+    const ps = plan.paliers.filter(p => p.fait);
+    if (!ps.length) return null;
+    const dern = ps[ps.length - 1];
+    const prec = ps.length >= 2 ? ps[ps.length - 2] : null;
+    const t = Math.max(12, Math.min(45, tempsDernier));
+    const p4530 = prec ? prec.puissance + (dern.puissance - prec.puissance) * (t - 12) / 33 : dern.puissance;
+    const fd = facteurDifficulte(borgDernier);
+    const pma = p4530 * 0.87 * fd;
+    return { puissance4530: p4530, facteur4530: 0.87, facteurDifficulte: fd, pma, metsFinaux: pma * FACTEUR + 1, tempsCompte: t };
+  }
+
+  return { FACTEUR, NIVEAUX, AUGMENTATION, cadences, mpm, hauteur, demarrer, suivant, resultat, doitArreter, facteurDifficulte };
+})();
+
 const $ = id => document.getElementById(id);
 const attendre = ms => new Promise(r => setTimeout(r, ms));
 
@@ -249,18 +371,13 @@ class Liaison {
   maj(){ this.elEtat.textContent = this.ok ? "● connecté" : "○ non connecté"; this.elEtat.classList.toggle("on", this.ok); }
 }
 const step = new Liaison("Step", $("etatStep"));
-const capteurs = new Liaison("Capteurs", $("etatCad"));
-$("etatCad").textContent = "○ —";
 $("btnStep").onclick = async () => { step.ok ? await step.fermer() : await step.ouvrir(); $("btnStep").textContent = step.ok ? "Déconnecter" : "Connecter"; };
-$("btnCad").onclick = async () => { capteurs.ok ? await capteurs.fermer() : await capteurs.ouvrir(); $("btnCad").textContent = capteurs.ok ? "Déconnecter" : "Connecter"; };
-if("serial" in navigator) navigator.serial.addEventListener("disconnect", e => { [step, capteurs].forEach(l => { if(e.target === l.port) l.perdue(); }); });
+if("serial" in navigator) navigator.serial.addEventListener("disconnect", e => { if(e.target === step.port) step.perdue(); });
 
 const demo = () => $("demo").checked;
 async function envoyer(cmd){
   if(demo()){ log("→ [démo] " + cmd); simu.commande(cmd); return true; }
-  const a = await step.envoyer(cmd);
-  if(capteurs.ok && /^(C|U)/.test(cmd)) await capteurs.envoyer(cmd);   // LED / mesure / urgence aussi sur la carte capteurs
-  return a;
+  return step.envoyer(cmd);
 }
 
 // ---------------------------------------------------------------- Réception
@@ -279,45 +396,34 @@ function recevoir(ligne, source){
 }
 
 // ---------------------------------------------------------------- Déroulé du test
-const test = { enCours:false, annule:false, series:[], mesures:[], serieCourante:-1, cible:0, csv:[] };
+const test = { enCours:false, annule:false, plan:null, p:null, phase:"", courant:null, tDebutEffort:0, csv:[] };
+const NIV = borg => MERCIER.NIVEAUX.find(n => n.borg === borg);
+const cm2mm = cm => Math.max(130, Math.min(380, Math.round(cm * 10)));
+const fmtCm = cm => cm.toFixed(1).replace(".", ",");
 
-/* =====================================================================
-   ALGORITHME PROVISOIRE — UNIQUEMENT POUR LA SIMULATION
-   Le vrai calcul (hauteur + fréquence de la série suivante) est fait par
-   CardioTest avec l'algorithme de Daniel Mercier. Quand CardioTest pilotera
-   le step, cette fonction disparaît : l'appli enverra directement H<mm> et C<n>.
-   Règle inventée : plus la série a paru facile, plus on augmente.
-   ===================================================================== */
-const DIFFICULTES = [
-  { n:1, lib:"Très facile",        coul:"#1b6e3c", dh:+40, df:+25 },
-  { n:2, lib:"Facile",             coul:"#2fa65a", dh:+30, df:+20 },
-  { n:3, lib:"Plutôt facile",      coul:"#8cc63f", dh:+20, df:+15 },
-  { n:4, lib:"Moyen",              coul:"#e0b400", dh:+15, df:+10 },
-  { n:5, lib:"Plutôt difficile",   coul:"#f08a1c", dh:+10, df:+5  },
-  { n:6, lib:"Difficile",          coul:"#d9481f", dh:+5,  df:+2  },
-  { n:7, lib:"Très difficile",     coul:"#9e1a1a", dh:null, df:null }   // => fin du test
-];
-function calculerSerieSuivante(h, f, difficulte){
-  const d = DIFFICULTES[difficulte - 1];
-  if(d.dh === null) return null;                                   // « Très difficile » : on arrête
-  const hauteur = Math.max(130, Math.min(380, Math.round((h + d.dh) / 5) * 5));
-  const freq = Math.max(10, Math.min(200, Math.round(f * (1 + d.df / 100))));
-  return { hauteur, freq, regle: `+${d.dh} mm, fréquence +${d.df} %` };
+// Aperçu du palier 1 pendant la saisie
+function majApercu(){
+  const m = +$("mets").value;
+  if(!(m >= 2 && m <= 16)){ $("apercu").innerHTML = `<span class="warn">Entrez des METs entre 2 et 16 (les cadences de l'algorithme sont prévues jusqu'à 16 METs).</span>`; $("tabCad").innerHTML = ""; return; }
+  const plan = MERCIER.demarrer(m), p1 = plan.paliers[0];
+  const mm = cm2mm(p1.hauteurCm);
+  let warn = "";
+  if(p1.horsPlage) warn = `<br><span class="warn">⚠ Aucune hauteur entre 12 et 37 cm ne donne cette cadence : borne retenue.</span>`;
+  else if(mm !== Math.round(p1.hauteurCm * 10)) warn = `<br><span class="warn">⚠ Hauteur limitée à ${mm} mm (course du step).</span>`;
+  $("apercu").innerHTML = `Palier 1 : <b>${fmtCm(p1.hauteurCm)} cm</b> à <b>${Math.round(p1.cadence)} mpm</b>
+    — ${p1.puissance.toFixed(3)} W/kg (50 % de la PMA estimée ${plan.pmae.toFixed(3)} W/kg)${warn}`;
+  $("tabCad").innerHTML = `<table class="mini"><tr><th>Palier</th>${plan.cadences.map((_, i) => `<th>${i+1}</th>`).join("")}</tr>
+    <tr><td>Cadence (mpm)</td>${plan.cadences.map(c => `<td>${c.toFixed(1)}</td>`).join("")}</tr></table>
+    <p class="unit">La hauteur des paliers 2 à 7 dépend de la difficulté ressentie : elle est calculée au fur et à mesure.</p>`;
 }
-/* ===================================================================== */
+$("mets").oninput = majApercu; majApercu();
 
 function lireParams(){
-  const p = {
-    h1: +$("h1").value, cad: +$("cad").value, cadFinale: +$("cadFinale").value, nbMax: +$("nbMax").value,
-    dSerie: +$("dSerie").value, dPause: +$("dPause").value, dPrep: +$("dPrep").value,
-    tol: +$("tol").value, hBas: +$("hBas").value, tMax: +$("tMax").value
-  };
-  if(!(p.h1 >= 130 && p.h1 <= 380)) { toast("La hauteur doit être entre 130 et 380 mm"); return null; }
-  if(!(p.cad >= 10 && p.cad <= 200)) { toast("Fréquence entre 10 et 200 mouvements/min"); return null; }
-  if(!(p.nbMax >= 1 && p.nbMax <= 10)) { toast("Nombre de séries entre 1 et 10"); return null; }
+  const p = { mets: +$("mets").value, dSerie: +$("dSerie").value, dPause: +$("dPause").value, dPrep: +$("dPrep").value,
+              tol: +$("tol").value, hBas: +$("hBas").value, tMax: +$("tMax").value };
+  if(!(p.mets >= 2 && p.mets <= 16)) { toast("METs estimés entre 2 et 16"); return null; }
   return p;
 }
-$("cadFinale").oninput = () => { $("cad").value = Math.round(+$("cadFinale").value / 2); };
 
 $("btnStart").onclick = async () => {
   const p = lireParams(); if(!p) return;
@@ -326,79 +432,106 @@ $("btnStart").onclick = async () => {
 };
 
 async function demarrer(p){
-  Object.assign(test, { enCours:true, annule:false, p, series:[], csv:[], serieCourante:-1, fin:"" });
+  const plan = MERCIER.demarrer(p.mets);
+  Object.assign(test, { enCours:true, annule:false, plan, p, csv:[], courant:null, phase:"" });
   if(demo()) simu.reset(p.hBas);
   $("ecranParam").style.display = "none"; $("ecranFin").style.display = "none"; $("ecranTest").style.display = "block";
-  $("blocDiff").style.display = "none"; $("vReel").textContent = "—"; $("verdict").textContent = "";
-  let h = p.h1, f = p.cad;
+  $("blocDiff").style.display = "none";
   try{
-    // la première hauteur se règle avant tout
-    $("vHautCible").textContent = h; $("vCible").textContent = f;
-    test.serieCourante = 0; dessinerPhases();
-    phase("Réglage du step à " + h + " mm…", "Réglage");
-    await allerA(h, p.tMax);
+    let pal = plan.paliers[0];
+    afficherPalier(pal); dessinerPhases();
+    test.phase = "reglage";
+    phase(`Réglage du step à ${fmtCm(pal.hauteurCm)} cm…`, "Réglage");
+    await allerA(cm2mm(pal.hauteurCm), p.tMax);
+    test.phase = "prep";
+    await compteARebours(p.dPrep, `Préparez-vous — palier 1 : ${fmtCm(pal.hauteurCm)} cm, ${Math.round(pal.cadence)} mpm`, "Début dans");
 
-    for(let s = 0; s < p.nbMax; s++){
-      test.serieCourante = s;
-      const serie = { n:s+1, h, cad:f, mesures:[], dansTol:0, total:0, diff:null };
-      test.series.push(serie); dessinerPhases();
-      $("vHautCible").textContent = h; $("vCible").textContent = f;
-      $("vReel").textContent = "—"; $("verdict").textContent = ""; $("aiguille").style.left = "50%";
-
-      // 1. Préparation
-      await compteARebours(p.dPrep, `Préparez-vous — série ${s+1} : ${h} mm, ${f} mvt/min`, "Début dans");
-
-      // 2. Effort : LED + mesure
-      await envoyer("C" + f); metronome(f);
-      test.serie = serie;
-      await compteARebours(p.dSerie, "Série " + (s+1) + " — suivez le rythme", "Temps restant");
-      test.serie = null;
+    while(true){
+      // ---- Effort
+      test.courant = pal; afficherPalier(pal); dessinerPhases();
+      Object.assign(pal, { mesures:[], dansTol:0, total:0 });
+      const cad = Math.round(pal.cadence);
+      await envoyer("C" + cad); metronome(cad);
+      test.phase = "effort"; test.tDebutEffort = Date.now();
+      await compteARebours(p.dSerie, `Palier ${pal.n} — suivez le rythme`, "Temps restant");
+      pal.fait = true; pal.temps = p.dSerie;
       await envoyer("C0"); metronome(0);
 
-      // 3. Question de difficulté
-      phase("Série " + (s+1) + " terminée", "Ressenti");
-      $("chrono").textContent = "?";
-      serie.diff = await demanderDifficulte(s + 1);
-      if(serie.diff === 7){ test.fin = "Arrêt sur « Très difficile » après la série " + (s+1); break; }
-      if(s === p.nbMax - 1){ test.fin = "Nombre maximal de séries atteint"; break; }
-
-      // 4. Série suivante (algorithme provisoire) + réglage pendant la récupération
-      const suiv = calculerSerieSuivante(h, f, serie.diff);
-      montrerAlgo(suiv);
-      h = suiv.hauteur; f = suiv.freq;
-      $("vHautCible").textContent = h; $("vCible").textContent = f;
-      etatStep.etat = ""; await envoyer("H" + h);
-      if(p.dPause > 0) await compteARebours(p.dPause, `Récupération — le step se règle à ${h} mm`, "Série suivante dans");
-      $("blocDiff").style.display = "none";
-      phase("Réglage du step à " + h + " mm…", "Réglage");
-      await attendreHauteur(h, p.tMax);
+      // ---- Entre deux paliers : question (+ réglage de la hauteur dès la réponse)
+      test.phase = "recup";
+      const suivant = await recuperation(pal, p);
+      if(!suivant){ terminer(MERCIER.resultat(plan, 45, pal.borg), plan.arret); return; }
+      pal = suivant;
+      test.phase = "reglage";
+      phase(`Réglage du step à ${fmtCm(pal.hauteurCm)} cm…`, "Réglage");
+      await attendreHauteur(cm2mm(pal.hauteurCm), p.tMax);
     }
-    $("blocDiff").style.display = "none";
-    await envoyer("H" + p.hBas);
-    finir(true, test.fin);
   }catch(e){
     if(e !== "annule") { console.error(e); alerteTest(String(e.message || e)); }
   }
 }
 
-function demanderDifficulte(num){
-  return new Promise((ok, ko) => {
-    $("diffNum").textContent = num; $("algoRes").style.display = "none";
-    $("diffs").innerHTML = DIFFICULTES.map(d => `<button style="background:${d.coul}" data-n="${d.n}"><b>${d.n}</b>${d.lib}</button>`).join("");
+// 30 s entre deux paliers : la question s'affiche tout de suite ; dès la réponse, on calcule le palier suivant
+// et le step commence à se régler pendant le temps restant.
+async function recuperation(pal, p){
+  let rep = null, suivant;
+  demanderDifficulte(`Palier ${pal.n} terminé — touchez votre ressenti`).then(borg => {
+    if(test.annule) return;
+    rep = borg;
+    suivant = MERCIER.suivant(test.plan, borg);
+    dessinerPhases();
+    if(suivant){
+      montrerCalcul(pal, suivant);
+      afficherPalier(suivant);
+      etatStep.etat = ""; envoyer("H" + cm2mm(suivant.hauteurCm));
+    } else montrerFin(test.plan.arret);
+  });
+  const t0 = Date.now();
+  phase("Récupération — répondez à la question", "Palier suivant dans");
+  while(true){
+    verifAnnule();
+    const reste = p.dPause - (Date.now() - t0) / 1000;
+    $("chrono").textContent = fmt(Math.max(0, reste));
+    $("barre").style.width = Math.min(100, (p.dPause - reste) / p.dPause * 100) + "%";
+    if(rep !== null && !suivant) return null;                 // critère d'arrêt atteint
+    if(rep !== null && reste <= 0) break;
+    if(rep === null && reste <= 0) $("libPhase").textContent = "En attente de la réponse…";
+    else if(rep !== null) $("libPhase").textContent = `Récupération — le step se règle à ${fmtCm(suivant.hauteurCm)} cm`;
+    await attendre(100);
+  }
+  $("blocDiff").style.display = "none";
+  return suivant;
+}
+
+function demanderDifficulte(sousTitre, titre){
+  return new Promise(ok => {
+    $("diffTitre").textContent = titre || "Quelle était la difficulté de ce palier ?";
+    $("diffSous").textContent = sousTitre; $("algoRes").style.display = "none";
+    $("diffs").innerHTML = MERCIER.NIVEAUX.map((d, i) => `<button style="background:${d.coul}" data-b="${d.borg}"><b>${i+1}</b>${d.lib}</button>`).join("");
     $("blocDiff").style.display = "block";
     $("blocDiff").scrollIntoView({ behavior:"smooth", block:"center" });
-    test.rejeterDiff = ko;
     $("diffs").querySelectorAll("button").forEach(b => b.onclick = () => {
-      test.rejeterDiff = null;
-      $("diffs").innerHTML = `<div style="grid-column:1/-1;text-align:center;font-size:18px;font-weight:700;color:${DIFFICULTES[b.dataset.n-1].coul}">Réponse : ${DIFFICULTES[b.dataset.n-1].lib}</div>`;
-      ok(+b.dataset.n);
+      const n = NIV(+b.dataset.b);
+      $("diffs").innerHTML = `<div style="grid-column:1/-1;text-align:center;font-size:18px;font-weight:700;color:${n.coul}">Réponse : ${n.lib}</div>`;
+      ok(n.borg);
     });
   });
 }
-function montrerAlgo(suiv){
+function montrerCalcul(pal, s){
   const a = $("algoRes"); a.style.display = "block";
-  a.innerHTML = `Série suivante : <b>${suiv.hauteur} mm</b> à <b>${suiv.freq} mvt/min</b> (${suiv.regle})
-    <small>Calcul provisoire du simulateur — sera remplacé par l'algorithme de CardioTest.</small>`;
+  const aug = Math.round((MERCIER.AUGMENTATION[pal.borg] - 1) * 100);
+  a.innerHTML = `Palier ${s.n} : <b>${fmtCm(s.hauteurCm)} cm</b> à <b>${Math.round(s.cadence)} mpm</b> — puissance +${aug} % → ${s.puissance.toFixed(3)} W/kg (${s.metsPalier.toFixed(2)} METs)
+    ${s.horsPlage ? `<br><span style="color:var(--red)">⚠ Aucune hauteur entre 12 et 37 cm ne donne cette cadence : borne retenue.</span>` : ""}
+    <small>Algorithme D. Mercier — hauteur calculée pour obtenir la cadence prévue à ce palier.</small>`;
+}
+function montrerFin(raison){
+  const a = $("algoRes"); a.style.display = "block";
+  a.innerHTML = `<b>Fin du test</b> : ${raison}.`;
+}
+function afficherPalier(pal){
+  $("vHautCible").textContent = cm2mm(pal.hauteurCm);
+  $("vCible").textContent = Math.round(pal.cadence);
+  $("vReel").textContent = "—"; $("verdict").textContent = ""; $("aiguille").style.left = "50%";
 }
 
 async function allerA(h, tMax){
@@ -436,11 +569,10 @@ function verifAnnule(){ if(test.annule) throw "annule"; }
 function mesureCadence(v){
   if(!(v > 0 && v < 400)) return;
   $("vReel").textContent = Math.round(v);
-  const s = test.serie; if(!s) return;
-  const p = test.p, ecart = (v - s.cad) / s.cad * 100;
+  const s = test.courant; if(!s || test.phase !== "effort") return;
+  const p = test.p, ecart = (v - s.cadence) / s.cadence * 100;
   s.mesures.push(v); s.total++; if(Math.abs(ecart) <= p.tol) s.dansTol++;
-  test.csv.push([s.n, s.h, s.cad, v.toFixed(1), new Date().toISOString()]);
-  // aiguille : ±(3 × tolérance) sur toute la largeur
+  test.csv.push([s.n, fmtCm(s.hauteurCm), s.cadence.toFixed(1), v.toFixed(1), new Date().toISOString()]);
   const pos = 50 + Math.max(-50, Math.min(50, ecart / (3 * p.tol) * 50));
   $("aiguille").style.left = pos + "%";
   const v_ = $("verdict");
@@ -449,55 +581,90 @@ function mesureCadence(v){
   else { v_.textContent = "▼ Ralentissez"; v_.className = "verdict " + (ecart > 2*p.tol ? "ko" : "moy"); }
 }
 
-// Arrêt d'urgence
+// ---- Arrêt par l'utilisateur : le step redescend, puis on demande la difficulté du dernier palier
 async function urgence(){
-  if(!test.enCours) return;
+  if(!test.enCours || test.annule) return;
   test.annule = true;
-  await envoyer("U");
-  metronome(0);
+  await envoyer("U"); metronome(0);
+  const plan = test.plan, phaseAuMoment = test.phase, pal = test.courant;
   phase("ARRÊT — le step redescend en position basse", "Arrêt", true);
-  finir(false, "Test arrêté par l'utilisateur");
+  $("chrono").textContent = "■";
+
+  let dernier = null, temps = test.p.dSerie;
+  if(phaseAuMoment === "effort" && pal){                      // arrêt pendant l'effort
+    temps = Math.round((Date.now() - test.tDebutEffort) / 1000);
+    pal.fait = true; pal.temps = temps; dernier = pal;
+  } else {                                                    // arrêt entre deux paliers ou pendant un réglage
+    dernier = [...plan.paliers].reverse().find(x => x.fait) || null;
+  }
+  // un palier calculé mais pas commencé ne compte pas
+  plan.paliers = plan.paliers.filter(x => x.fait);
+  if(!dernier){ terminer(null, "Test arrêté avant la fin du premier palier"); return; }
+
+  let borg = dernier.borg;
+  if(phaseAuMoment === "effort" || borg === undefined){
+    borg = await demanderDifficulte(`Palier ${dernier.n} arrêté après ${temps} s`, "Test arrêté — quelle était la difficulté du dernier palier ?");
+    dernier.borg = borg;
+  }
+  terminer(MERCIER.resultat(plan, temps * 45 / test.p.dSerie, borg), `Arrêt demandé par l'utilisateur pendant le palier ${dernier.n} (${temps} s effectuées)`);
 }
 $("btnUrg").onclick = urgence;
-document.addEventListener("keydown", e => { if(test.enCours && (e.key === " " || e.key === "Escape")){ e.preventDefault(); urgence(); } });
+document.addEventListener("keydown", e => { if(test.enCours && !test.annule && (e.key === " " || e.key === "Escape") && e.target.tagName !== "BUTTON"){ e.preventDefault(); urgence(); } });
 
 function alerteTest(msg){
   if(!test.enCours) return;
   test.annule = true;
-  envoyer("U");
-  metronome(0);
-  finir(false, msg);
+  envoyer("U"); metronome(0);
+  test.plan.paliers = test.plan.paliers.filter(x => x.fait);
+  terminer(null, msg + " — commande d'urgence envoyée au step");
 }
 
-function finir(complet, raison){
-  test.enCours = false; test.serie = null; metronome(0); $("blocDiff").style.display = "none";
+function terminer(res, raison){
+  if(!test.annule) envoyer("H" + test.p.hBas);
+  test.enCours = false; test.courant = null; test.phase = ""; metronome(0);
+  $("blocDiff").style.display = "none";
   $("ecranTest").style.display = "none"; $("ecranFin").style.display = "block";
-  $("finTitre").textContent = complet ? "Test terminé ✓" : "Test interrompu";
-  $("finSous").textContent = complet ? (raison ? raison + ". " : "") + "Le step redescend en position basse." : (raison || "") + " — commande d'urgence envoyée au step.";
-  $("tabRes").innerHTML = test.series.map(s => {
-    const moy = s.mesures.length ? s.mesures.reduce((a,b)=>a+b,0) / s.mesures.length : null;
+  $("finTitre").textContent = res ? "Test terminé ✓" : "Test interrompu";
+  $("finSous").textContent = (raison || "") + (res ? " — le step redescend en position basse." : "");
+  if(res){
+    test.resultat = res;
+    $("finMets").innerHTML = `<div class="bigmets"><b>${res.metsFinaux.toFixed(2).replace(".", ",")} METs</b><span>capacité évaluée (METs estimés au départ : ${String(test.p.mets).replace(".", ",")})</span></div>
+      <div class="calc">Puissance 45/30 avec temps du dernier palier (${res.tempsCompte} s pris en compte) : ${res.puissance4530.toFixed(3)} W/kg
+      × facteur 45/30 0,87 × facteur difficulté ${res.facteurDifficulte.toFixed(3)} = PMA ${res.pma.toFixed(3)} W/kg
+      → × ${MERCIER.FACTEUR.toFixed(3)} + 1 = <b>${res.metsFinaux.toFixed(2)} METs</b></div>`;
+  } else $("finMets").innerHTML = "";
+  $("tabRes").innerHTML = test.plan.paliers.filter(s => s.fait).map(s => {
+    const moy = s.mesures && s.mesures.length ? s.mesures.reduce((a,b)=>a+b,0) / s.mesures.length : null;
     const pct = s.total ? Math.round(s.dansTol / s.total * 100) : null;
     const cls = pct === null ? "" : pct >= 80 ? "ok" : pct >= 50 ? "moy" : "ko";
-    return `<tr><td>${s.n}</td><td>${s.h} mm</td><td>${s.cad}</td><td>${moy === null ? "—" : moy.toFixed(1)}</td><td class="${cls}">${pct === null ? "—" : pct + " %"}</td><td>${s.diff ? `<span style="color:${DIFFICULTES[s.diff-1].coul};font-weight:700">${s.diff} · ${DIFFICULTES[s.diff-1].lib}</span>` : "—"}</td></tr>`;
-  }).join("") || `<tr><td colspan="6">Aucune série effectuée</td></tr>`;
+    const n = s.borg !== undefined ? NIV(s.borg) : null;
+    return `<tr><td>${s.n}</td><td>${fmtCm(s.hauteurCm)} cm</td><td>${s.cadence.toFixed(1)}</td><td>${s.puissance.toFixed(3)}</td><td>${s.metsPalier.toFixed(2)}</td>
+      <td>${moy === null ? "—" : moy.toFixed(1)}</td><td class="${cls}">${pct === null ? "—" : pct + " %"}</td><td>${s.temps} s</td>
+      <td>${n ? `<span style="color:${n.coul};font-weight:700">${n.lib}</span>` : "—"}</td></tr>`;
+  }).join("") || `<tr><td colspan="9">Aucun palier effectué</td></tr>`;
 }
 $("btnRetour").onclick = () => { $("ecranFin").style.display = "none"; $("ecranParam").style.display = "block"; };
 $("btnCsv").onclick = () => {
-  const diffs = test.series.map(x => [x.n, x.h, x.cad, "", "", "difficulte=" + (x.diff || "")]);
-  const lignes = [["serie","hauteur_mm","cadence_cible","cadence_mesuree","horodatage","note"], ...test.csv, ...diffs].map(l => l.join(";")).join("\n");
+  const pal = test.plan.paliers.filter(s => s.fait).map(s => ["palier", s.n, fmtCm(s.hauteurCm), s.cadence.toFixed(1), s.puissance.toFixed(4), s.temps, s.borg !== undefined ? NIV(s.borg).lib : ""]);
+  const lignes = [
+    ["mets_estimes", test.p.mets], ["mets_finaux", test.resultat ? test.resultat.metsFinaux.toFixed(3) : ""], [],
+    ["type","palier","hauteur_cm","cadence_cible","w_kg","temps_s","difficulte"], ...pal, [],
+    ["palier","hauteur_cm","cadence_cible","cadence_mesuree","horodatage"], ...test.csv
+  ].map(l => l.join(";")).join("\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([lignes], { type:"text/csv" }));
-  a.download = "digistep_mesures.csv"; a.click();
+  a.download = "digistep_test.csv"; a.click();
 };
 
 // ---------------------------------------------------------------- Affichage
 function phase(lib, titre, urg){ $("libPhase").textContent = lib; $("libPhase").className = "libphase" + (urg ? " urg" : ""); $("titreChrono").textContent = titre; $("barre").style.width = "0"; }
 function dessinerPhases(){
-  const p = test.p;
-  $("phases").innerHTML = Array.from({ length:p.nbMax }, (_, i) => {
-    const s = test.series[i];
-    const info = s ? `${s.h} mm · ${s.cad} mvt/min` : "à calculer";
-    return `<div class="${i < test.serieCourante ? "fait" : i === test.serieCourante ? "actif" : ""}">Série ${i+1}<small>${info}</small></div>`;
+  const plan = test.plan, cour = test.courant ? test.courant.n : 1;
+  $("phases").innerHTML = Array.from({ length:7 }, (_, i) => {
+    const s = plan.paliers[i];
+    const info = s ? `${fmtCm(s.hauteurCm)} cm · ${Math.round(s.cadence)} mpm` : `${Math.round(plan.cadences[i])} mpm`;
+    const cls = s && s.fait ? "fait" : (i + 1 === cour ? "actif" : "");
+    return `<div class="${cls}">Palier ${i+1}<small>${info}</small></div>`;
   }).join("");
 }
 function fmt(s){ s = Math.ceil(s); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
