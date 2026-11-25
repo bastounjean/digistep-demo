@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulateur CardioTest → DigiStep</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --navy:#2b2d42; --bg:#eef0f3; --card:#fff; --line:#e3e6ea; --muted:#7a8090; --text:#2b2d42;
+    --blue:#1192d4; --red:#d63a3a; --green:#2fb37a; --orange:#f0a020; --chip:#dde5ee;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Poppins,system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text)}
+  header{background:var(--navy);color:#fff;padding:16px 28px;display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+  header h1{margin:0;font-size:22px;font-weight:700}
+  header .tag{font-size:12px;background:#ffffff22;padding:3px 10px;border-radius:20px}
+  header .sp{flex:1}
+  .bt{display:flex;align-items:center;gap:10px;font-size:14px}
+  .bt .etat{font-weight:700} .bt .etat.on{color:#7ee2b3}
+  button{font-family:inherit;cursor:pointer;border:none;border-radius:4px}
+  .btn{background:#fff;color:var(--navy);font-weight:700;padding:8px 14px;font-size:14px}
+  .btn.sec{background:#ffffff22;color:#fff}
+  .btn:disabled{opacity:.4;cursor:default}
+  main{max-width:1100px;margin:0 auto;padding:24px}
+  .card{background:var(--card);border-radius:8px;padding:22px 26px;margin-bottom:20px;box-shadow:0 1px 3px #0001}
+  h2{margin:0 0 4px;font-size:18px} .hint{color:var(--muted);font-size:13px;margin:0 0 18px}
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  label{display:block;font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;margin-bottom:6px}
+  input[type=number],select{width:100%;font-family:inherit;font-size:20px;font-weight:700;padding:8px 10px;border:2px solid var(--line);border-radius:4px;color:var(--text)}
+  input:focus,select:focus{outline:none;border-color:var(--blue)}
+  .unit{font-size:12px;color:var(--muted);margin-top:4px}
+  .row{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+  .go{background:var(--blue);color:#fff;font-size:20px;font-weight:700;padding:16px 30px}
+  .go:disabled{background:#9cc9e2;cursor:default}
+  .check{font-size:14px;display:flex;align-items:center;gap:8px;cursor:pointer}
+
+  /* écran test */
+  #ecranTest{display:none}
+  .phase{display:flex;gap:8px;margin-bottom:18px}
+  .phase div{flex:1;text-align:center;padding:10px 6px;border-radius:4px;background:var(--chip);font-size:13px;font-weight:700;color:var(--muted)}
+  .phase div.actif{background:var(--navy);color:#fff} .phase div.fait{background:#c9ecd9;color:#1d7a50}
+  .phase small{display:block;font-weight:500;font-size:12px}
+  .main{display:grid;grid-template-columns:1.1fr 1fr;gap:20px}
+  .bloc{background:var(--card);border-radius:8px;padding:20px 24px;box-shadow:0 1px 3px #0001}
+  .titre{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+  .chrono{font-size:96px;font-weight:700;text-align:center;line-height:1.1;margin:10px 0 0;font-variant-numeric:tabular-nums}
+  .libphase{text-align:center;font-size:20px;font-weight:700;color:var(--blue);min-height:30px}
+  .libphase.urg{color:var(--red)}
+  .barre{height:8px;background:var(--chip);border-radius:4px;margin-top:14px;overflow:hidden}
+  .barre i{display:block;height:100%;width:0;background:var(--blue);transition:width .25s linear}
+  .met{display:flex;justify-content:center;gap:16px;margin:22px 0 4px}
+  .led{width:34px;height:34px;border-radius:50%;background:#d8dde3;transition:background .06s, box-shadow .06s}
+  .led.on{background:var(--green);box-shadow:0 0 18px var(--green)}
+  .metlib{text-align:center;font-size:12px;color:var(--muted)}
+  .kv{display:flex;justify-content:space-between;align-items:baseline;padding:12px 0;border-bottom:1px solid var(--line)}
+  .kv:last-child{border-bottom:none}
+  .kv b{font-size:30px;font-variant-numeric:tabular-nums} .kv span.u{font-size:14px;color:var(--muted);margin-left:4px}
+  .ecart{height:26px;background:linear-gradient(90deg,var(--red) 0,var(--orange) 25%,var(--green) 40%,var(--green) 60%,var(--orange) 75%,var(--red) 100%);border-radius:13px;position:relative;margin:14px 0 6px}
+  .ecart i{position:absolute;top:-5px;width:6px;height:36px;background:var(--navy);border-radius:3px;left:50%;transform:translateX(-50%);transition:left .4s}
+  .ecartlib{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+  .verdict{text-align:center;font-size:22px;font-weight:700;margin-top:8px;min-height:32px}
+  .urgence{width:100%;background:var(--red);color:#fff;font-size:30px;font-weight:700;padding:22px;margin-top:20px}
+  .urgence:hover{filter:brightness(1.08)}
+  .resume table{width:100%;border-collapse:collapse;font-size:15px}
+  .resume th,.resume td{padding:10px;border-bottom:1px solid var(--line);text-align:center}
+  .resume th{font-size:12px;color:var(--muted);text-transform:uppercase}
+  .ok{color:var(--green);font-weight:700} .moy{color:var(--orange);font-weight:700} .ko{color:var(--red);font-weight:700}
+  .diffs{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin-top:8px}
+  .diffs button{color:#fff;font-weight:700;font-size:14px;padding:18px 4px;line-height:1.2}
+  .diffs button:hover{filter:brightness(1.12);transform:translateY(-1px)}
+  .diffs button b{display:block;font-size:26px}
+  .algo{margin-top:18px;background:#f1f6fb;border-left:4px solid var(--blue);padding:12px 16px;font-size:15px}
+  .algo small{display:block;color:var(--muted);font-size:12px;margin-top:4px}
+  details{margin-top:10px} summary{cursor:pointer;color:var(--muted);font-size:13px}
+  pre{background:#1f2130;color:#b9f6ca;padding:10px;height:170px;overflow:auto;font-size:11px;white-space:pre-wrap;margin:8px 0 0;border-radius:4px}
+  .toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:#222;color:#fff;padding:12px 20px;border-radius:6px;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90%;text-align:center;z-index:9}
+  .toast.show{opacity:.95}
+  @media (max-width:800px){.grid{grid-template-columns:repeat(2,1fr)}.main,.grid3{grid-template-columns:1fr}}
+  @media (max-width:560px){
+    main{padding:12px} .card,.bloc{padding:16px}
+    header{padding:12px 14px;gap:8px} header h1{font-size:18px} header .tag{display:none}
+    .bt{font-size:13px;width:100%;justify-content:space-between}
+    .chrono{font-size:72px} .libphase{font-size:17px}
+    .phase{flex-wrap:wrap} .phase div{flex:1 0 40%}
+    .diffs{grid-template-columns:1fr} .diffs button{display:flex;align-items:center;gap:14px;padding:12px 16px;text-align:left;font-size:16px}
+    .diffs button b{font-size:22px;display:inline}
+    .urgence{font-size:22px;padding:18px;position:sticky;bottom:10px}
+    .resume table{font-size:12px} .resume th,.resume td{padding:6px 3px}
+    .go{width:100%}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>CardioTest → DigiStep</h1><span class="tag">Simulateur de démonstration</span>
+  <span class="sp"></span>
+  <div class="bt"><span>Step :</span><span id="etatStep" class="etat">○ non connecté</span><button class="btn" id="btnStep">Connecter</button></div>
+  <div class="bt"><span>Capteurs :</span><span id="etatCad" class="etat">○ —</span><button class="btn sec" id="btnCad" title="Seulement si les capteurs de cadence sont sur une autre carte ESP32">Connecter</button></div>
+</header>
+
+<main>
+  <!-- ======== ÉCRAN 1 : DONNÉES REÇUES DE CARDIOTEST ======== -->
+  <div id="ecranParam">
+    <div class="card">
+      <h2>Données transmises par CardioTest</h2>
+      <p class="hint">Seule la <b>série 1</b> vient du questionnaire CardioTest. Les séries suivantes sont calculées à partir de la difficulté ressentie par l'utilisateur à la fin de chaque série.</p>
+      <div class="grid3">
+        <div><label>Hauteur série 1</label><input type="number" id="h1" value="150" min="130" max="380" step="5"><div class="unit">mm</div></div>
+        <div><label>Fréquence finale estimée</label><input type="number" id="cadFinale" value="120" min="20" max="400"><div class="unit">mouvements / min, issue du questionnaire</div></div>
+        <div><label>Fréquence série 1</label><input type="number" id="cad" value="60" min="10" max="200"><div class="unit">= fréquence finale ÷ 2 (calculée, modifiable)</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Rythme et déroulé</h2>
+      <p class="hint">La fréquence est envoyée une seule fois au step par série : c'est l'ESP32 qui fait clignoter les LED avec sa propre horloge. 4 mouvements = 1 montée.</p>
+      <div class="grid">
+        <div><label>Nombre max de séries</label><input type="number" id="nbMax" value="4" min="1" max="10"><div class="unit">le test s'arrête avant si « Très difficile »</div></div>
+        <div><label>Durée d'une série</label><input type="number" id="dSerie" value="180" min="10" max="900"><div class="unit">secondes</div></div>
+        <div><label>Récupération</label><input type="number" id="dPause" value="60" min="0" max="600"><div class="unit">secondes après la réponse (le step se règle pendant ce temps)</div></div>
+        <div><label>Préparation</label><input type="number" id="dPrep" value="10" min="3" max="60"><div class="unit">secondes avant chaque série</div></div>
+      </div>
+      <div class="grid3" style="margin-top:14px">
+        <div><label>Tolérance cadence</label><input type="number" id="tol" value="5" min="1" max="30"><div class="unit">% d'écart accepté</div></div>
+        <div><label>Position basse (urgence)</label><input type="number" id="hBas" value="130" min="130" max="380"><div class="unit">mm</div></div>
+        <div><label>Délai max de réglage</label><input type="number" id="tMax" value="30" min="5" max="120"><div class="unit">secondes pour atteindre la hauteur</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <button class="go" id="btnStart">▶ Démarrer le test</button>
+        <label class="check" style="text-transform:none;font-size:14px;color:var(--text);margin:0"><input type="checkbox" id="demo"> Mode démo (step et utilisateur simulés, sans Bluetooth)</label>
+      </div>
+      <details><summary>Journal de communication</summary><pre id="log1"></pre></details>
+    </div>
+  </div>
+
+  <!-- ======== ÉCRAN 2 : TEST EN COURS ======== -->
+  <div id="ecranTest">
+    <div class="phase" id="phases"></div>
+    <div class="main">
+      <div class="bloc">
+        <div class="titre" id="titreChrono">Temps restant</div>
+        <div class="chrono" id="chrono">0:00</div>
+        <div class="libphase" id="libPhase">—</div>
+        <div class="barre"><i id="barre"></i></div>
+        <div class="met"><div class="led" id="l0"></div><div class="led" id="l1"></div><div class="led" id="l2"></div><div class="led" id="l3"></div></div>
+        <div class="metlib">Rythme à suivre (copie des LED du step)</div>
+      </div>
+      <div class="bloc">
+        <div class="kv"><span class="titre">Hauteur du step</span><span><b id="vHaut">—</b><span class="u">/ <span id="vHautCible">—</span> mm</span></span></div>
+        <div class="kv"><span class="titre">Cadence cible</span><span><b id="vCible">—</b><span class="u">mvt/min</span></span></div>
+        <div class="kv"><span class="titre">Cadence réelle</span><span><b id="vReel">—</b><span class="u">mvt/min</span></span></div>
+        <div class="ecart"><i id="aiguille"></i></div>
+        <div class="ecartlib"><span>Trop lent</span><span>Bon rythme</span><span>Trop rapide</span></div>
+        <div class="verdict" id="verdict"></div>
+      </div>
+    </div>
+    <div class="bloc" id="blocDiff" style="display:none;margin-top:20px">
+      <h2 style="text-align:center;margin-bottom:4px">Quelle était la difficulté de cette série ?</h2>
+      <p class="hint" style="text-align:center">Série <span id="diffNum"></span> terminée — touchez votre ressenti</p>
+      <div class="diffs" id="diffs"></div>
+      <div class="algo" id="algoRes" style="display:none"></div>
+    </div>
+    <button class="urgence" id="btnUrg">■ ARRÊT — L'UTILISATEUR ARRÊTE</button>
+    <details><summary>Journal de communication</summary><pre id="log2"></pre></details>
+  </div>
+
+  <!-- ======== ÉCRAN 3 : RÉSUMÉ ======== -->
+  <div id="ecranFin" style="display:none">
+    <div class="card resume">
+      <h2 id="finTitre">Test terminé</h2>
+      <p class="hint" id="finSous"></p>
+      <table><thead><tr><th>Série</th><th>Hauteur</th><th>Cadence cible</th><th>Cadence moyenne</th><th>Temps dans la tolérance</th><th>Difficulté ressentie</th></tr></thead><tbody id="tabRes"></tbody></table>
+      <div class="row" style="margin-top:20px">
+        <button class="go" id="btnRetour">↺ Nouveau test</button>
+        <button class="btn" style="border:2px solid var(--line)" id="btnCsv">Exporter les mesures (CSV)</button>
+      </div>
+    </div>
+  </div>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+/* =====================================================================
+   PROTOCOLE PROPOSÉ (lignes de texte terminées par \n)
+   Application → ESP32
+     H<mm>   aller à la hauteur (ex. H200)               [existant]
+     S       stopper le moteur                            [existant]
+     C<n>    lancer LED + mesure à n mouvements/min ; C0 = arrêt   [nouveau]
+     U       urgence : stop, LED éteintes, descente en position basse [nouveau]
+   ESP32 → Application
+     POS:<mm>   ETAT:MONTEE|DESCENTE|ATTEINT|STOP|URGENCE   ERR:<texte>
+     CAD:<n>    cadence réelle mesurée                        [nouveau]
+   Compatibilité : les messages des firmwares cadence existants
+     "Cadence actuelle: 64 mpm" / "Cadence moyenne: 64 mpm" sont aussi compris.
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+const attendre = ms => new Promise(r => setTimeout(r, ms));
+
+// ---------------------------------------------------------------- Liaisons
+class Liaison {
+  constructor(nom, elEtat){ this.nom = nom; this.elEtat = elEtat; this.port = null; this.writer = null; this.ok = false; }
+  async ouvrir(){
+    if(!("serial" in navigator)){ alert("Ouvrez cette page dans Google Chrome ou Microsoft Edge (Safari ne gère pas le Bluetooth série)."); return; }
+    try{
+      this.port = await navigator.serial.requestPort({ allowedBluetoothServiceClassIds: ["00001101-0000-1000-8000-00805f9b34fb"] });
+      await this.port.open({ baudRate: 115200 });
+      this.writer = this.port.writable.getWriter();
+      this.ok = true; this.maj(); toast(this.nom + " connecté");
+      this.lire();
+    }catch(e){ if(e.name !== "NotFoundError") toast("Connexion impossible : vérifiez que l'ESP32 est allumé et appairé au Mac."); log("! " + this.nom + " : " + e.message); this.ok = false; this.maj(); }
+  }
+  async lire(){
+    const dec = new TextDecoder(); let tampon = "";
+    while(this.ok && this.port && this.port.readable){
+      this.reader = this.port.readable.getReader();
+      try{
+        while(true){
+          const { value, done } = await this.reader.read(); if(done) break;
+          tampon += dec.decode(value, { stream:true });
+          let n; while((n = tampon.indexOf("\n")) >= 0){ recevoir(tampon.slice(0, n), this.nom); tampon = tampon.slice(n + 1); }
+        }
+      }catch(e){ log("! " + e.message); this.perdue(); }
+      finally{ try{ this.reader.releaseLock(); }catch(e){} }
+    }
+  }
+  async envoyer(txt){
+    if(!this.ok) return false;
+    try{ await this.writer.write(new TextEncoder().encode(txt + "\n")); log("→ [" + this.nom + "] " + txt); return true; }
+    catch(e){ this.perdue(); return false; }
+  }
+  async fermer(){
+    this.ok = false;
+    try{ if(this.reader) await this.reader.cancel(); }catch(e){}
+    try{ if(this.writer) this.writer.releaseLock(); }catch(e){}
+    try{ if(this.port) await this.port.close(); }catch(e){}
+    this.port = this.writer = this.reader = null; this.maj();
+  }
+  perdue(){
+    if(!this.ok) return;
+    this.fermer(); this.elEtat.textContent = "○ connexion perdue";
+    toast(this.nom + " : connexion perdue");
+    if(test.enCours) alerteTest("Connexion perdue avec le " + this.nom.toLowerCase() + " — test interrompu");
+  }
+  maj(){ this.elEtat.textContent = this.ok ? "● connecté" : "○ non connecté"; this.elEtat.classList.toggle("on", this.ok); }
+}
+const step = new Liaison("Step", $("etatStep"));
+const capteurs = new Liaison("Capteurs", $("etatCad"));
+$("etatCad").textContent = "○ —";
+$("btnStep").onclick = async () => { step.ok ? await step.fermer() : await step.ouvrir(); $("btnStep").textContent = step.ok ? "Déconnecter" : "Connecter"; };
+$("btnCad").onclick = async () => { capteurs.ok ? await capteurs.fermer() : await capteurs.ouvrir(); $("btnCad").textContent = capteurs.ok ? "Déconnecter" : "Connecter"; };
+if("serial" in navigator) navigator.serial.addEventListener("disconnect", e => { [step, capteurs].forEach(l => { if(e.target === l.port) l.perdue(); }); });
+
+const demo = () => $("demo").checked;
+async function envoyer(cmd){
+  if(demo()){ log("→ [démo] " + cmd); simu.commande(cmd); return true; }
+  const a = await step.envoyer(cmd);
+  if(capteurs.ok && /^(C|U)/.test(cmd)) await capteurs.envoyer(cmd);   // LED / mesure / urgence aussi sur la carte capteurs
+  return a;
+}
+
+// ---------------------------------------------------------------- Réception
+const etatStep = { pos: null, etat: "" };
+function recevoir(ligne, source){
+  ligne = ligne.trim(); if(!ligne) return;
+  log("← [" + source + "] " + ligne);
+  let m;
+  if((m = ligne.match(/^CAD\s*:\s*([\d.]+)/i)) || (m = ligne.match(/^Cadence\s+actuelle\s*:\s*([\d.]+)/i))) { mesureCadence(parseFloat(m[1])); return; }
+  if(/^Cadence\s+moyenne/i.test(ligne)) return;   // l'appli calcule ses propres moyennes
+  const i = ligne.indexOf(":"); if(i < 0) return;
+  const cle = ligne.slice(0, i).trim().toUpperCase(), val = ligne.slice(i + 1).trim();
+  if(cle === "POS"){ const n = parseFloat(val); if(!isNaN(n)){ etatStep.pos = n; $("vHaut").textContent = Math.round(n); } }
+  else if(cle === "ETAT"){ etatStep.etat = val.toUpperCase(); }
+  else if(cle === "ERR"){ toast("DigiStep : " + val); if(test.enCours) alerteTest("Erreur du step : " + val); }
+}
+
+// ---------------------------------------------------------------- Déroulé du test
+const test = { enCours:false, annule:false, series:[], mesures:[], serieCourante:-1, cible:0, csv:[] };
+
+/* =====================================================================
+   ALGORITHME PROVISOIRE — UNIQUEMENT POUR LA SIMULATION
+   Le vrai calcul (hauteur + fréquence de la série suivante) est fait par
+   CardioTest avec l'algorithme de Daniel Mercier. Quand CardioTest pilotera
+   le step, cette fonction disparaît : l'appli enverra directement H<mm> et C<n>.
+   Règle inventée : plus la série a paru facile, plus on augmente.
+   ===================================================================== */
+const DIFFICULTES = [
+  { n:1, lib:"Très facile",        coul:"#1b6e3c", dh:+40, df:+25 },
+  { n:2, lib:"Facile",             coul:"#2fa65a", dh:+30, df:+20 },
+  { n:3, lib:"Plutôt facile",      coul:"#8cc63f", dh:+20, df:+15 },
+  { n:4, lib:"Moyen",              coul:"#e0b400", dh:+15, df:+10 },
+  { n:5, lib:"Plutôt difficile",   coul:"#f08a1c", dh:+10, df:+5  },
+  { n:6, lib:"Difficile",          coul:"#d9481f", dh:+5,  df:+2  },
+  { n:7, lib:"Très difficile",     coul:"#9e1a1a", dh:null, df:null }   // => fin du test
+];
+function calculerSerieSuivante(h, f, difficulte){
+  const d = DIFFICULTES[difficulte - 1];
+  if(d.dh === null) return null;                                   // « Très difficile » : on arrête
+  const hauteur = Math.max(130, Math.min(380, Math.round((h + d.dh) / 5) * 5));
+  const freq = Math.max(10, Math.min(200, Math.round(f * (1 + d.df / 100))));
+  return { hauteur, freq, regle: `+${d.dh} mm, fréquence +${d.df} %` };
+}
+/* ===================================================================== */
+
+function lireParams(){
+  const p = {
+    h1: +$("h1").value, cad: +$("cad").value, cadFinale: +$("cadFinale").value, nbMax: +$("nbMax").value,
+    dSerie: +$("dSerie").value, dPause: +$("dPause").value, dPrep: +$("dPrep").value,
+    tol: +$("tol").value, hBas: +$("hBas").value, tMax: +$("tMax").value
+  };
+  if(!(p.h1 >= 130 && p.h1 <= 380)) { toast("La hauteur doit être entre 130 et 380 mm"); return null; }
+  if(!(p.cad >= 10 && p.cad <= 200)) { toast("Fréquence entre 10 et 200 mouvements/min"); return null; }
+  if(!(p.nbMax >= 1 && p.nbMax <= 10)) { toast("Nombre de séries entre 1 et 10"); return null; }
+  return p;
+}
+$("cadFinale").oninput = () => { $("cad").value = Math.round(+$("cadFinale").value / 2); };
+
+$("btnStart").onclick = async () => {
+  const p = lireParams(); if(!p) return;
+  if(!demo() && !step.ok){ toast("Connectez d'abord le step (ou cochez le mode démo)"); return; }
+  demarrer(p);
+};
+
+async function demarrer(p){
+  Object.assign(test, { enCours:true, annule:false, p, series:[], csv:[], serieCourante:-1, fin:"" });
+  if(demo()) simu.reset(p.hBas);
+  $("ecranParam").style.display = "none"; $("ecranFin").style.display = "none"; $("ecranTest").style.display = "block";
+  $("blocDiff").style.display = "none"; $("vReel").textContent = "—"; $("verdict").textContent = "";
+  let h = p.h1, f = p.cad;
+  try{
+    // la première hauteur se règle avant tout
+    $("vHautCible").textContent = h; $("vCible").textContent = f;
+    test.serieCourante = 0; dessinerPhases();
+    phase("Réglage du step à " + h + " mm…", "Réglage");
+    await allerA(h, p.tMax);
+
+    for(let s = 0; s < p.nbMax; s++){
+      test.serieCourante = s;
+      const serie = { n:s+1, h, cad:f, mesures:[], dansTol:0, total:0, diff:null };
+      test.series.push(serie); dessinerPhases();
+      $("vHautCible").textContent = h; $("vCible").textContent = f;
+      $("vReel").textContent = "—"; $("verdict").textContent = ""; $("aiguille").style.left = "50%";
+
+      // 1. Préparation
+      await compteARebours(p.dPrep, `Préparez-vous — série ${s+1} : ${h} mm, ${f} mvt/min`, "Début dans");
+
+      // 2. Effort : LED + mesure
+      await envoyer("C" + f); metronome(f);
+      test.serie = serie;
+      await compteARebours(p.dSerie, "Série " + (s+1) + " — suivez le rythme", "Temps restant");
+      test.serie = null;
+      await envoyer("C0"); metronome(0);
+
+      // 3. Question de difficulté
+      phase("Série " + (s+1) + " terminée", "Ressenti");
+      $("chrono").textContent = "?";
+      serie.diff = await demanderDifficulte(s + 1);
+      if(serie.diff === 7){ test.fin = "Arrêt sur « Très difficile » après la série " + (s+1); break; }
+      if(s === p.nbMax - 1){ test.fin = "Nombre maximal de séries atteint"; break; }
+
+      // 4. Série suivante (algorithme provisoire) + réglage pendant la récupération
+      const suiv = calculerSerieSuivante(h, f, serie.diff);
+      montrerAlgo(suiv);
+      h = suiv.hauteur; f = suiv.freq;
+      $("vHautCible").textContent = h; $("vCible").textContent = f;
+      etatStep.etat = ""; await envoyer("H" + h);
+      if(p.dPause > 0) await compteARebours(p.dPause, `Récupération — le step se règle à ${h} mm`, "Série suivante dans");
+      $("blocDiff").style.display = "none";
+      phase("Réglage du step à " + h + " mm…", "Réglage");
+      await attendreHauteur(h, p.tMax);
+    }
+    $("blocDiff").style.display = "none";
+    await envoyer("H" + p.hBas);
+    finir(true, test.fin);
+  }catch(e){
+    if(e !== "annule") { console.error(e); alerteTest(String(e.message || e)); }
+  }
+}
+
+function demanderDifficulte(num){
+  return new Promise((ok, ko) => {
+    $("diffNum").textContent = num; $("algoRes").style.display = "none";
+    $("diffs").innerHTML = DIFFICULTES.map(d => `<button style="background:${d.coul}" data-n="${d.n}"><b>${d.n}</b>${d.lib}</button>`).join("");
+    $("blocDiff").style.display = "block";
+    $("blocDiff").scrollIntoView({ behavior:"smooth", block:"center" });
+    test.rejeterDiff = ko;
+    $("diffs").querySelectorAll("button").forEach(b => b.onclick = () => {
+      test.rejeterDiff = null;
+      $("diffs").innerHTML = `<div style="grid-column:1/-1;text-align:center;font-size:18px;font-weight:700;color:${DIFFICULTES[b.dataset.n-1].coul}">Réponse : ${DIFFICULTES[b.dataset.n-1].lib}</div>`;
+      ok(+b.dataset.n);
+    });
+  });
+}
+function montrerAlgo(suiv){
+  const a = $("algoRes"); a.style.display = "block";
+  a.innerHTML = `Série suivante : <b>${suiv.hauteur} mm</b> à <b>${suiv.freq} mvt/min</b> (${suiv.regle})
+    <small>Calcul provisoire du simulateur — sera remplacé par l'algorithme de CardioTest.</small>`;
+}
+
+async function allerA(h, tMax){
+  etatStep.etat = "";
+  await envoyer("H" + h);
+  await attendreHauteur(h, tMax);
+}
+async function attendreHauteur(h, tMax){
+  const t0 = Date.now();
+  while(true){
+    verifAnnule();
+    if(etatStep.etat === "ATTEINT") return;
+    if(etatStep.pos !== null && Math.abs(etatStep.pos - h) <= 3 && etatStep.etat !== "MONTEE" && etatStep.etat !== "DESCENTE") return;
+    const reste = tMax - (Date.now() - t0) / 1000;
+    $("chrono").textContent = fmt(Math.max(0, reste)); $("titreChrono").textContent = "Réglage";
+    if(reste <= 0) throw new Error("Le step n'a pas atteint " + h + " mm à temps");
+    await attendre(100);
+  }
+}
+
+async function compteARebours(sec, lib, titre){
+  phase(lib, titre);
+  const t0 = Date.now();
+  while(true){
+    verifAnnule();
+    const ecoule = (Date.now() - t0) / 1000, reste = sec - ecoule;
+    $("chrono").textContent = fmt(Math.max(0, reste));
+    $("barre").style.width = Math.min(100, ecoule / sec * 100) + "%";
+    if(reste <= 0) return;
+    await attendre(100);
+  }
+}
+function verifAnnule(){ if(test.annule) throw "annule"; }
+
+function mesureCadence(v){
+  if(!(v > 0 && v < 400)) return;
+  $("vReel").textContent = Math.round(v);
+  const s = test.serie; if(!s) return;
+  const p = test.p, ecart = (v - s.cad) / s.cad * 100;
+  s.mesures.push(v); s.total++; if(Math.abs(ecart) <= p.tol) s.dansTol++;
+  test.csv.push([s.n, s.h, s.cad, v.toFixed(1), new Date().toISOString()]);
+  // aiguille : ±(3 × tolérance) sur toute la largeur
+  const pos = 50 + Math.max(-50, Math.min(50, ecart / (3 * p.tol) * 50));
+  $("aiguille").style.left = pos + "%";
+  const v_ = $("verdict");
+  if(Math.abs(ecart) <= p.tol){ v_.textContent = "✓ Bon rythme"; v_.className = "verdict ok"; }
+  else if(ecart < 0){ v_.textContent = "▲ Accélérez"; v_.className = "verdict " + (ecart < -2*p.tol ? "ko" : "moy"); }
+  else { v_.textContent = "▼ Ralentissez"; v_.className = "verdict " + (ecart > 2*p.tol ? "ko" : "moy"); }
+}
+
+// Arrêt d'urgence
+async function urgence(){
+  if(!test.enCours) return;
+  test.annule = true;
+  await envoyer("U");
+  metronome(0);
+  phase("ARRÊT — le step redescend en position basse", "Arrêt", true);
+  finir(false, "Test arrêté par l'utilisateur");
+}
+$("btnUrg").onclick = urgence;
+document.addEventListener("keydown", e => { if(test.enCours && (e.key === " " || e.key === "Escape")){ e.preventDefault(); urgence(); } });
+
+function alerteTest(msg){
+  if(!test.enCours) return;
+  test.annule = true;
+  envoyer("U");
+  metronome(0);
+  finir(false, msg);
+}
+
+function finir(complet, raison){
+  test.enCours = false; test.serie = null; metronome(0); $("blocDiff").style.display = "none";
+  $("ecranTest").style.display = "none"; $("ecranFin").style.display = "block";
+  $("finTitre").textContent = complet ? "Test terminé ✓" : "Test interrompu";
+  $("finSous").textContent = complet ? (raison ? raison + ". " : "") + "Le step redescend en position basse." : (raison || "") + " — commande d'urgence envoyée au step.";
+  $("tabRes").innerHTML = test.series.map(s => {
+    const moy = s.mesures.length ? s.mesures.reduce((a,b)=>a+b,0) / s.mesures.length : null;
+    const pct = s.total ? Math.round(s.dansTol / s.total * 100) : null;
+    const cls = pct === null ? "" : pct >= 80 ? "ok" : pct >= 50 ? "moy" : "ko";
+    return `<tr><td>${s.n}</td><td>${s.h} mm</td><td>${s.cad}</td><td>${moy === null ? "—" : moy.toFixed(1)}</td><td class="${cls}">${pct === null ? "—" : pct + " %"}</td><td>${s.diff ? `<span style="color:${DIFFICULTES[s.diff-1].coul};font-weight:700">${s.diff} · ${DIFFICULTES[s.diff-1].lib}</span>` : "—"}</td></tr>`;
+  }).join("") || `<tr><td colspan="6">Aucune série effectuée</td></tr>`;
+}
+$("btnRetour").onclick = () => { $("ecranFin").style.display = "none"; $("ecranParam").style.display = "block"; };
+$("btnCsv").onclick = () => {
+  const diffs = test.series.map(x => [x.n, x.h, x.cad, "", "", "difficulte=" + (x.diff || "")]);
+  const lignes = [["serie","hauteur_mm","cadence_cible","cadence_mesuree","horodatage","note"], ...test.csv, ...diffs].map(l => l.join(";")).join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([lignes], { type:"text/csv" }));
+  a.download = "digistep_mesures.csv"; a.click();
+};
+
+// ---------------------------------------------------------------- Affichage
+function phase(lib, titre, urg){ $("libPhase").textContent = lib; $("libPhase").className = "libphase" + (urg ? " urg" : ""); $("titreChrono").textContent = titre; $("barre").style.width = "0"; }
+function dessinerPhases(){
+  const p = test.p;
+  $("phases").innerHTML = Array.from({ length:p.nbMax }, (_, i) => {
+    const s = test.series[i];
+    const info = s ? `${s.h} mm · ${s.cad} mvt/min` : "à calculer";
+    return `<div class="${i < test.serieCourante ? "fait" : i === test.serieCourante ? "actif" : ""}">Série ${i+1}<small>${info}</small></div>`;
+  }).join("");
+}
+function fmt(s){ s = Math.ceil(s); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+
+// Métronome visuel : reproduit à l'écran ce que font les LED du step
+let metTimer = null, metIdx = 0;
+function metronome(cad){
+  clearInterval(metTimer); [0,1,2,3].forEach(i => $("l" + i).classList.remove("on"));
+  if(!cad) return;
+  metIdx = 0;
+  const tic = () => { [0,1,2,3].forEach(i => $("l" + i).classList.toggle("on", i === metIdx)); setTimeout(() => $("l" + metIdx).classList.remove("on"), 140); metIdx = (metIdx + 1) % 4; };
+  tic(); metTimer = setInterval(tic, 60000 / cad);
+}
+
+// ---------------------------------------------------------------- Utilitaires
+function log(s){ ["log1","log2"].forEach(id => { const l = $(id); l.textContent += s + "\n"; l.scrollTop = l.scrollHeight; }); }
+function toast(msg){ const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 3000); }
+
+// ---------------------------------------------------------------- Simulation (mode démo)
+const simu = {
+  pos:130, but:130, cad:0, tMove:null, tCad:null,
+  reset(h){ this.pos = h; this.but = h; this.stopCad(); clearInterval(this.tMove); recevoir("POS:" + h, "démo"); },
+  commande(cmd){
+    const c = cmd[0], n = parseInt(cmd.slice(1), 10);
+    if(c === "H") this.allerA(n);
+    else if(c === "S"){ clearInterval(this.tMove); setTimeout(() => recevoir("ETAT:STOP", "démo"), 50); }
+    else if(c === "C"){ n > 0 ? this.lancerCad(n) : this.stopCad(); }
+    else if(c === "U"){ this.stopCad(); setTimeout(() => recevoir("ETAT:URGENCE", "démo"), 50); this.allerA(test.p ? test.p.hBas : 130); }
+  },
+  allerA(h){
+    clearInterval(this.tMove); this.but = h;
+    if(h === this.pos){ setTimeout(() => recevoir("ETAT:ATTEINT", "démo"), 100); return; }
+    setTimeout(() => recevoir("ETAT:" + (h > this.pos ? "MONTEE" : "DESCENTE"), "démo"), 50);
+    this.tMove = setInterval(() => {            // ~ 25 mm/s
+      this.pos += Math.sign(this.but - this.pos) * Math.min(5, Math.abs(this.but - this.pos));
+      recevoir("POS:" + this.pos, "démo");
+      if(this.pos === this.but){ clearInterval(this.tMove); recevoir("ETAT:ATTEINT", "démo"); }
+    }, 200);
+  },
+  lancerCad(cible){            // utilisateur simulé : suit globalement le rythme, avec des écarts
+    this.stopCad(); let derive = 0;
+    this.tCad = setInterval(() => {
+      derive += (Math.random() - 0.5) * 3; derive = Math.max(-12, Math.min(12, derive)) * 0.95;
+      const v = cible * (1 + derive / 100) + (Math.random() - 0.5) * 4;
+      recevoir("CAD:" + v.toFixed(1), "démo");
+    }, 1500);
+  },
+  stopCad(){ clearInterval(this.tCad); this.tCad = null; }
+};
+</script>
+</body>
+</html>
