@@ -197,6 +197,7 @@
      S       stopper le moteur                            [existant]
      C<n>    lancer LED + mesure à n mpm (mouvements/min) ; C0 = arrêt   [nouveau]
      U       urgence : stop, LED éteintes, descente en position basse [nouveau]
+     P       signal de présence, chaque seconde (sécurité USB)  [nouveau]
    ESP32 → Application
      POS:<mm>   ETAT:MONTEE|DESCENTE|ATTEINT|STOP|URGENCE   ERR:<texte>
      CAD:<n>    cadence réelle mesurée                        [nouveau]
@@ -352,7 +353,7 @@ class Liaison {
   }
   async envoyer(txt){
     if(!this.ok) return false;
-    try{ await this.writer.write(new TextEncoder().encode(txt + "\n")); log("→ [" + this.nom + "] " + txt); return true; }
+    try{ await this.writer.write(new TextEncoder().encode(txt + "\n")); if(txt !== "P") log("→ [" + this.nom + "] " + txt); return true; }
     catch(e){ this.perdue(); return false; }
   }
   async fermer(){
@@ -373,6 +374,11 @@ class Liaison {
 const step = new Liaison("Step", $("etatStep"));
 $("btnStep").onclick = async () => { step.ok ? await step.fermer() : await step.ouvrir(); $("btnStep").textContent = step.ok ? "Déconnecter" : "Connecter"; };
 if("serial" in navigator) navigator.serial.addEventListener("disconnect", e => { if(e.target === step.port) step.perdue(); });
+
+// Signal de présence chaque seconde : sans lui pendant 3 s, l'ESP32 piloté en USB se met en urgence.
+// Dans un Worker, car Chrome ralentit les minuteries des onglets en arrière-plan.
+const presence = new Worker(URL.createObjectURL(new Blob(["setInterval(() => postMessage(0), 1000)"], { type:"text/javascript" })));
+presence.onmessage = () => step.envoyer("P");
 
 const demo = () => $("demo").checked;
 async function envoyer(cmd){
