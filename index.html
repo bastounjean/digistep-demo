@@ -168,6 +168,7 @@
     <button class="puce" id="btnStep"><span id="etatStep">○ Connecter le step</span></button>
     <span class="puce" id="puceEstim" style="display:none">ⓘ <span><small>Estimation</small><b id="puceMets"></b></span></span>
     <span class="sp"></span>
+    <button class="rond" id="btnSon" title="Bips du rythme">🔊</button>
     <button class="rond" id="btnReglages" title="Réglages">⚙</button>
   </div>
 
@@ -507,6 +508,7 @@ const mmStep = cm => Math.max(130, Math.min(380, Math.round(cm * 10)));
 
 $("btnLancer").onclick = async () => {
   if(!estimation) return;
+  initAudio();                                       // le navigateur n'autorise le son qu'après un clic
   if(!demo() && !step.ok){ await step.ouvrir(); if(!step.ok){ toast("Connectez le step, ou activez le mode démo sur l'accueil"); return; } }
   demarrer({ ...estimation, ...PROTO });
 };
@@ -521,15 +523,18 @@ async function demarrer(p){
     afficherPalier(pal); dessinerPhases();
     test.phase = "reglage";
     await allerA(mmStep(pal.hauteurCm), p.tMax);
+    // Préparation : le rythme du palier 1 démarre déjà (LED du step, écran et bips) pour que la personne le prenne
     test.phase = "prep";
-    await compteARebours(p.dPrep, `Montez sur le step — 1er palier : ${fr(pal.hauteurCm, 1)} cm, ${Math.round(pal.cadence)} mpm`, "c'est parti dans");
+    const cad1 = Math.round(pal.cadence);
+    await envoyer("C" + cad1); metronome(cad1);
+    await compteARebours(p.dPrep, `Prenez le rythme : ${cad1} mpm — montée, montée, descente, descente`, "c'est parti dans");
 
     while(true){
       // ---- Effort
       test.courant = pal; afficherPalier(pal); dessinerPhases();
       Object.assign(pal, { mesures:[], dansTol:0, total:0 });
       const cad = Math.round(pal.cadence);
-      await envoyer("C" + cad); metronome(cad);
+      if(metCad !== cad){ await envoyer("C" + cad); metronome(cad); }   // palier 1 : le rythme tourne déjà depuis la préparation
       test.phase = "effort"; test.tDebutEffort = Date.now();
       await compteARebours(p.dSerie, `Palier ${pal.n} — suivez le rythme`, "secondes");
       pal.fait = true; pal.temps = p.dSerie;
@@ -794,14 +799,25 @@ function dessinerPhases(){
   $("paliers").innerHTML = cases.join("");
 }
 // Métronome visuel : reproduit les LED du step (pied gauche monte, droit monte, gauche descend, droit descend)
-let metTimer = null, metIdx = 0;
+let metTimer = null, metIdx = 0, metCad = 0;
 function metronome(cad){
-  clearInterval(metTimer); [0,1,2,3].forEach(i => $("p" + i).classList.remove("on"));
+  clearInterval(metTimer); metCad = cad || 0; [0,1,2,3].forEach(i => $("p" + i).classList.remove("on"));
   if(!cad) return;
   metIdx = 0;
-  const tic = () => { [0,1,2,3].forEach(i => $("p" + i).classList.toggle("on", i === metIdx)); metIdx = (metIdx + 1) % 4; };
+  const tic = () => { [0,1,2,3].forEach(i => $("p" + i).classList.toggle("on", i === metIdx)); bip(metIdx < 2); metIdx = (metIdx + 1) % 4; };
   tic(); metTimer = setInterval(tic, 60000 / cad);
 }
+// Rythme sonore : bip aigu pour les deux pas de montée, bip grave pour les deux pas de descente
+let audio = null, sonActif = true;
+function initAudio(){ try{ audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); }catch(e){} }
+function bip(montee){
+  if(!sonActif || !audio) return;
+  const t = audio.currentTime, o = audio.createOscillator(), g = audio.createGain();
+  o.type = "triangle"; o.frequency.value = montee ? 1046 : 587;       // do aigu / ré grave
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.6, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.13);
+  o.connect(g).connect(audio.destination); o.start(t); o.stop(t + 0.15);
+}
+$("btnSon").onclick = () => { sonActif = !sonActif; $("btnSon").textContent = sonActif ? "🔊" : "🔇"; if(sonActif){ initAudio(); bip(true); } };
 
 // ---------------------------------------------------------------- Utilitaires
 function log(s){ const l = $("log1"); l.textContent += s + "\n"; l.scrollTop = l.scrollHeight; }
