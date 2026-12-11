@@ -102,7 +102,8 @@
   .anneau svg{width:100%;height:100%;transform:rotate(-90deg)}
   .anneau .piste{fill:none;stroke:#ffffff2a;stroke-width:16}
   .anneau .arc{fill:none;stroke:url(#degrade);stroke-width:16;stroke-linecap:round;transition:stroke-dashoffset .2s linear}
-  .anneau .centre{position:absolute;inset:30px;border-radius:50%;background:#fff;color:var(--v2);display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .anneau .centre{position:absolute;inset:30px;border-radius:50%;background:#fff;color:var(--v2);display:flex;flex-direction:column;align-items:center;justify-content:center;transition:background .6s,color .3s}
+  .anneau .centre.teinte{color:#fff;text-shadow:0 2px 4px #0004} .anneau .centre.teinte span{color:#fffd}
   .anneau .centre b{font-size:62px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
   .anneau .centre span{font-size:11px;color:var(--muted);font-weight:600;margin-top:4px}
   .phaseLib{font-size:18px;font-weight:700;margin:16px 0 4px;min-height:27px}
@@ -645,15 +646,27 @@ const prendrePasser = () => { const p = demandePasser && demo(); demandePasser =
 $("btnPasser").onclick = () => { demandePasser = true; };
 function verifAnnule(){ if(test.annule) throw "annule"; }
 
+// Rond du chrono : vert si la cadence est bonne, puis jaune, orange et rouge à mesure que l'écart grandit.
+// Teinte continue : vert (130°) jusqu'à la tolérance, rouge (0°) à 4 × la tolérance et au-delà.
+function teinteCentre(ecartAbs){
+  const c = document.querySelector(".anneau .centre");
+  if(ecartAbs === null){ c.style.background = ""; c.classList.remove("teinte"); return; }
+  const tol = test.p ? test.p.tol : 5;
+  const f = Math.max(0, Math.min(1, (ecartAbs - tol) / (3 * tol)));
+  c.style.background = `hsl(${Math.round(130 * (1 - f))}, 72%, ${Math.round(42 + 8 * Math.sin(Math.PI * f))}%)`;
+  c.classList.add("teinte");
+}
 function mesureCadence(v){
-  if(!(v > 0 && v < 400)) return;
+  if(!(v >= 0 && v < 400)) return;                // CAD:0 = la personne ne bouge plus
   $("vReel").textContent = Math.round(v);
   const s = test.courant; if(!s || test.phase !== "effort") return;
   const p = test.p, ecart = (v - s.cadence) / s.cadence * 100;
   s.mesures.push(v); s.total++; if(Math.abs(ecart) <= p.tol) s.dansTol++;
   test.csv.push([s.n, s.cadence.toFixed(1), v.toFixed(1), new Date().toISOString()]);
   const v_ = $("verdict");
-  if(Math.abs(ecart) <= p.tol){ v_.textContent = "✓ Bon rythme"; v_.className = "verdict ok"; }
+  teinteCentre(Math.abs(ecart));
+  if(v === 0){ v_.textContent = "▲ Reprenez le rythme"; v_.className = "verdict ko"; }
+  else if(Math.abs(ecart) <= p.tol){ v_.textContent = "✓ Bon rythme"; v_.className = "verdict ok"; }
   else if(ecart < 0){ v_.textContent = "▲ Accélérez"; v_.className = "verdict " + (ecart < -2*p.tol ? "ko" : "moy"); }
   else { v_.textContent = "▼ Ralentissez"; v_.className = "verdict " + (ecart > 2*p.tol ? "ko" : "moy"); }
 }
@@ -773,7 +786,7 @@ function anneau(reste, total, titre){
   if(titre) $("titreChrono").textContent = titre;
   $("arc").style.strokeDashoffset = CIRC * (1 - Math.max(0, Math.min(1, reste / total)));
 }
-function phase(lib, titre, urg){ $("libPhase").textContent = lib; $("libPhase").className = "phaseLib" + (urg ? " urg" : ""); if(titre) $("titreChrono").textContent = titre; }
+function phase(lib, titre, urg){ teinteCentre(null); $("libPhase").textContent = lib; $("libPhase").className = "phaseLib" + (urg ? " urg" : ""); if(titre) $("titreChrono").textContent = titre; }
 function dessinerPhases(){
   const plan = test.plan, cour = test.courant ? test.courant.n : 1;
   const cases = plan.paliers.map(s => `<span class="${s.fait ? "fait" : (s.n === cour ? "actif" : "")}">Palier ${s.n} · ${fr(s.hauteurCm, 1)} cm · ${Math.round(s.cadence)} mpm</span>`);
