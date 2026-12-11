@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CardioTest × DigiStep</title>
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
   :root{
     --v1:#9157d8; --v2:#5543c6; --ink:#271f3f; --muted:#8b87a0; --line:#e6e2f0;
@@ -32,8 +32,15 @@
   .ecran.on{display:flex}
 
   /* accueil */
-  .titre{font-size:64px;font-weight:800;line-height:.95;letter-spacing:-1px;text-shadow:0 5px 0 #3b2a9a;margin:0}
-  .titre span{display:block;font-size:22px;letter-spacing:4px;font-weight:700;text-shadow:none;opacity:.9;margin-top:14px}
+  .logo{display:flex;align-items:center;justify-content:center;gap:34px;flex-wrap:wrap;margin:0}
+  .logoCT{font-family:"Luckiest Guy",Poppins,sans-serif;font-weight:400;color:#fff;font-size:100px;line-height:.9;letter-spacing:1px;
+          text-align:left;transform:rotate(-5deg) skewX(-6deg);text-shadow:1.2px 1.6px 0 #f9b24a,2.0px 2.4px 0 #f39a3c,3.6px 0.0px 0 #3a2696,3.3px 1.4px 0 #3a2696,2.5px 2.5px 0 #3a2696,1.4px 3.3px 0 #3a2696,0.0px 3.6px 0 #3a2696,-1.4px 3.3px 0 #3a2696,-2.5px 2.5px 0 #3a2696,-3.3px 1.4px 0 #3a2696,-3.6px 0.0px 0 #3a2696,-3.3px -1.4px 0 #3a2696,-2.5px -2.5px 0 #3a2696,-1.4px -3.3px 0 #3a2696,-0.0px -3.6px 0 #3a2696,1.4px -3.3px 0 #3a2696,2.5px -2.5px 0 #3a2696,3.3px -1.4px 0 #3a2696,3.0px 4.0px 0 #7b5cf0,3.6px 4.8px 0 #7b5cf0,4.2px 5.6px 0 #7b5cf0,4.8px 6.4px 0 #7b5cf0,5.4px 7.2px 0 #7b5cf0,6.0px 8.0px 0 #7b5cf0,6.6px 8.8px 0 #7b5cf0,7.2px 9.6px 0 #7b5cf0,7.8px 10.4px 0 #7b5cf0,8.4px 11.2px 0 #7b5cf0,9.0px 12.0px 0 #5a40cf,9.6px 12.8px 0 #5a40cf,10.2px 13.6px 0 #5a40cf,10.8px 14.4px 0 #5a40cf,14.6px 14.4px 0 #3a2696,14.3px 15.6px 0 #3a2696,13.6px 16.7px 0 #3a2696,12.6px 17.4px 0 #3a2696,11.4px 17.6px 0 #3a2696,10.1px 17.4px 0 #3a2696,9.1px 16.7px 0 #3a2696,8.4px 15.6px 0 #3a2696,8.2px 14.4px 0 #3a2696,8.4px 13.2px 0 #3a2696,9.1px 12.1px 0 #3a2696,10.1px 11.4px 0 #3a2696,11.4px 11.2px 0 #3a2696,12.6px 11.4px 0 #3a2696,13.6px 12.1px 0 #3a2696,14.3px 13.2px 0 #3a2696,13px 21px 14px #22106a80}
+  .logoCT span{display:block} .logoCT span+span{margin-left:.55em}
+  .logoDS{text-align:left;transform:rotate(-5deg)}
+  .logoDS small{display:block;font-family:Poppins,sans-serif;font-style:italic;font-weight:600;font-size:22px;opacity:.9;margin:0 0 2px 4px}
+  .logoDS b{display:block;font-family:"Luckiest Guy",Poppins,sans-serif;font-weight:400;font-size:46px;line-height:1;letter-spacing:1px;color:#fff;
+            background:linear-gradient(90deg,var(--o1),var(--o2));padding:12px 18px 6px;border-radius:14px;box-shadow:5px 6px 0 #3b2a9a}
+  @media (max-width:700px){ .logo{gap:14px;flex-wrap:nowrap} .logoCT{font-size:46px;text-shadow:0.6px 0.8px 0 #f9b24a,1.0px 1.2px 0 #f39a3c,1.8px 0.0px 0 #3a2696,1.7px 0.7px 0 #3a2696,1.3px 1.3px 0 #3a2696,0.7px 1.7px 0 #3a2696,0.0px 1.8px 0 #3a2696,-0.7px 1.7px 0 #3a2696,-1.3px 1.3px 0 #3a2696,-1.7px 0.7px 0 #3a2696,-1.8px 0.0px 0 #3a2696,-1.7px -0.7px 0 #3a2696,-1.3px -1.3px 0 #3a2696,-0.7px -1.7px 0 #3a2696,-0.0px -1.8px 0 #3a2696,0.7px -1.7px 0 #3a2696,1.3px -1.3px 0 #3a2696,1.7px -0.7px 0 #3a2696,1.5px 2.0px 0 #7b5cf0,1.8px 2.4px 0 #7b5cf0,2.1px 2.8px 0 #7b5cf0,2.4px 3.2px 0 #7b5cf0,2.7px 3.6px 0 #7b5cf0,3.0px 4.0px 0 #7b5cf0,3.3px 4.4px 0 #7b5cf0,3.6px 4.8px 0 #7b5cf0,3.9px 5.2px 0 #7b5cf0,4.2px 5.6px 0 #7b5cf0,4.5px 6.0px 0 #5a40cf,4.8px 6.4px 0 #5a40cf,5.1px 6.8px 0 #5a40cf,5.4px 7.2px 0 #5a40cf,7.3px 7.2px 0 #3a2696,7.2px 7.8px 0 #3a2696,6.8px 8.3px 0 #3a2696,6.3px 8.7px 0 #3a2696,5.7px 8.8px 0 #3a2696,5.1px 8.7px 0 #3a2696,4.5px 8.3px 0 #3a2696,4.2px 7.8px 0 #3a2696,4.1px 7.2px 0 #3a2696,4.2px 6.6px 0 #3a2696,4.5px 6.1px 0 #3a2696,5.1px 5.7px 0 #3a2696,5.7px 5.6px 0 #3a2696,6.3px 5.7px 0 #3a2696,6.8px 6.1px 0 #3a2696,7.2px 6.6px 0 #3a2696,6px 10px 7px #22106a80} .logoDS b{font-size:22px;padding:8px 10px 3px;border-radius:9px;box-shadow:3px 4px 0 #3b2a9a} .logoDS small{font-size:13px} }
   .atouts{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:38px 0 30px;width:100%;max-width:760px}
   .atout{background:#ffffff26;border-radius:16px;padding:14px;display:flex;gap:12px;align-items:center;text-align:left}
   .atout i{font-style:normal;width:46px;height:46px;flex:none;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;font-size:22px}
@@ -146,7 +153,7 @@
   .toast.show{opacity:.96}
 
   @media (max-width:700px){
-    .titre{font-size:46px} .atouts{grid-template-columns:1fr;gap:10px;margin:28px 0 24px}
+    .atouts{grid-template-columns:1fr;gap:10px;margin:28px 0 24px}
     .carte{padding:24px 18px} .question{font-size:18px} .choix{grid-template-columns:1fr 1fr}
     .diffs{grid-template-columns:1fr 1fr} .diffs button{padding:12px 6px}
     .infos b{font-size:20px} .grosChiffre{font-size:58px}
@@ -165,7 +172,7 @@
 
   <!-- ======== ACCUEIL ======== -->
   <section class="ecran on" id="eAccueil">
-    <h1 class="titre">CardioTest<span>× DIGISTEP</span></h1>
+    <h1 class="logo" aria-label="CardioTest with DigiStep"><span class="logoCT"><span>CARDIO</span><span>TEST</span></span><span class="logoDS"><small>with</small><b>DigiStep</b></span></h1>
     <div class="atouts">
       <div class="atout"><i>📝</i><div><b>Questionnaire</b><span>Quelques questions pour estimer votre forme</span></div></div>
       <div class="atout"><i>🪜</i><div><b>Test sur step</b><span>Le DigiStep se règle tout seul à la bonne hauteur</span></div></div>
