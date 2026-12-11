@@ -1,12 +1,17 @@
 /* =====================================================================
-   CardioTest V5 — portage JavaScript
-   Source : « CardioTest_Algorithmes_Reference_V5 » et
-            « Calculs CardioTest - V5 (MAJ 10_03_2026).xlsx »
-   Questionnaire -> CCR estimée -> hauteur (fixe) + cadence de chaque palier
+   CardioTest — portage JavaScript
+   Questionnaire et résultat : « CardioTest_Algorithmes_Reference_V5 » et
+     « Calculs CardioTest - V5 (MAJ 10_03_2026).xlsx »
+   Déroulé du test : algorithme de D. Mercier (AlgoCalculCadencesHauteurs.py,
+     « Calculateur Évaluation Simple.xlsx ») : la cadence de chacun des 7 paliers
+     est prévue d'après la CCR estimée, et la HAUTEUR du step est recalculée à
+     chaque palier pour que cette cadence corresponde à la puissance demandée.
+   Questionnaire -> CCR estimée -> (hauteur + cadence) de chaque palier
    -> CCR évaluée -> catégorie du résultat.
-   Écarts volontaires avec la référence (le step ne peut pas faire autrement) :
-   - 10 cm est sous la course du DigiStep : on prend 13 cm et on recalcule la
-     cadence à cette hauteur (la puissance demandée reste la même) ;
+   Limites du DigiStep (le step ne peut pas faire autrement) :
+   - si aucune hauteur entre 13 et 38 cm ne donne la cadence prévue, on prend la
+     hauteur la plus proche et on recalcule la cadence à cette hauteur : la
+     puissance demandée (donc le résultat) reste juste ;
    - l'ESP32 limite la cadence des LED à CADENCE_MAX : un palier au-delà n'est
      pas lancé et le test s'arrête sur le palier précédent.
    ===================================================================== */
@@ -14,6 +19,20 @@ const CARDIOTEST = (() => {
   const FACTEUR = 3.278576551;          // METs -> W/kg propre au step
   const H_MIN_STEP = 13, H_MAX_STEP = 38; // course du DigiStep (cm)
   const CADENCE_MAX = 200;              // limite de l'ESP32 (commande C)
+  const PAS_CM = 0.2;                   // précision du réglage de hauteur
+  const NB_PALIERS = 7;
+  const METS_MIN = 2, METS_MAX = 16;    // domaine des polynômes de cadence de D. Mercier
+
+  // Cadence (mpm) prévue pour chacun des 7 paliers = polynôme de degré 6 en CCR estimée (D. Mercier)
+  const COEFFS_CADENCE = [
+    [-25.85453,   29.89487,     -6.125172, 0.8673464, -0.07134124, 0.002988333,   -4.840388e-05],
+    [-0.8981204,  6.099924,     3.068479,  -0.5457604, 0.03633188, -0.00101915,   9.861396e-06],
+    [-1.957854,   9.760508,     2.8433,    -0.465082,  0.02470339, -0.0003647146, -2.617139e-06],
+    [13.78237,    -0.007741274, 7.115367,  -1.145141,  0.07702641, -0.002240383,  2.190576e-05],
+    [61.73991,    -47.60998,    25.23156,  -3.989629,  0.2877864,  -0.00948778,   0.0001139852],
+    [128.7486,    -110.6745,    48.12406,  -7.967379,  0.6364433,  -0.02423441,   0.0003525337],
+    [179.4138,    -157.1624,    64.93201,  -10.89681,  0.894377,   -0.03518969,   0.0005303735]
+  ];
 
   // ---------------------------------------------------------------- questionnaire
   // Chaque item : modalités de la plus basse à la plus haute, avec leurs points
@@ -62,19 +81,23 @@ const CARDIOTEST = (() => {
   }
 
   // ---------------------------------------------------------------- hauteur et cadence
-  // Barème appliqué à la CCR estimée NON arrondie
-  function hauteurBareme(ccr) {
-    if (ccr < 3.5) return 10;
-    if (ccr < 5.5) return 15;
-    if (ccr < 8) return 20;
-    if (ccr < 10.5) return 25;
-    if (ccr < 13) return 30;
-    return 35;
-  }
+  const cadencesPrevues = ccr => COEFFS_CADENCE.map(c => poly(c, Math.max(METS_MIN, Math.min(METS_MAX, ccr))));
+  // Cadence (mpm) obtenue avec une puissance P (W/kg) sur un step de h cm
   function cadence(P, h) {
     const a = poly([-39.2194892, 6.33514835, -0.494132686, 0.0241792239, -7.33581462e-04, 1.24148793e-05, -8.87014177e-08], h);
     const b = poly([202.127323, -16.2420207, 0.875934541, -0.0341306474, 8.9102288e-04, -1.35926142e-05, 9.01615735e-08], h);
     return a * P * P + b * P;
+  }
+  // Hauteur (cm, au pas de 0,2) qui donne la cadence voulue à la puissance P, dans la course du step.
+  // La cadence renvoyée est celle obtenue à cette hauteur : elle garde la puissance exacte.
+  function hauteurPour(P, cadenceVoulue) {
+    let meilleur = H_MIN_STEP, ecart = Infinity;
+    for (let k = 0; H_MIN_STEP + k * PAS_CM <= H_MAX_STEP + 1e-9; k++) {
+      const h = +(H_MIN_STEP + k * PAS_CM).toFixed(1), e = Math.abs(cadence(P, h) - cadenceVoulue);
+      if (e < ecart) { ecart = e; meilleur = h; }
+    }
+    const c = cadence(P, meilleur);
+    return { cm: meilleur, cadence: c, horsPlage: Math.abs(c - cadenceVoulue) > 2 };
   }
 
   // Difficultés : ratio de progression vers le palier suivant, ratio final (extrapolation vers le maximum)
@@ -91,7 +114,8 @@ const CARDIOTEST = (() => {
   // « Très difficile » : selon les secondes supplémentaires que la personne pense pouvoir tenir
   const FINAL_TRES_DIFFICILE = { 10: 1.048, 5: 1.020, 0: 1.000 };
 
-  function doitArreter(ccr, difficulte) {
+  function doitArreter(ccr, difficulte, n) {
+    if (n >= NB_PALIERS) return `les ${NB_PALIERS} paliers sont effectués`;
     if (ccr < 5 && difficulte >= 4) return "CCR estimée < 5 METs et difficulté « Un peu difficile » ou plus";
     if (ccr >= 5 && ccr < 10 && difficulte >= 5) return "CCR estimée entre 5 et 10 METs et difficulté « Difficile » ou plus";
     if (difficulte >= TRES_DIFFICILE) return "difficulté « Très difficile »";
@@ -99,15 +123,14 @@ const CARDIOTEST = (() => {
   }
 
   function palier(plan, n, P) {
-    const c = cadence(P, plan.hauteurCm);
-    return { n, puissance: P, metsPalier: P * FACTEUR + 1, cadence: c, hauteurCm: plan.hauteurCm, tropRapide: c > CADENCE_MAX };
+    const prevue = plan.cadencesPrevues[n - 1], h = hauteurPour(P, prevue);
+    return { n, puissance: P, metsPalier: P * FACTEUR + 1, cadencePrevue: prevue, cadence: h.cadence,
+             hauteurCm: h.cm, horsPlage: h.horsPlage, tropRapide: h.cadence > CADENCE_MAX };
   }
 
-  // Plan du test : hauteur fixe, palier 1 = 50 % de la capacité estimée
+  // Plan du test : cadences prévues des 7 paliers, palier 1 = 50 % de la capacité estimée
   function demarrer(ccr) {
-    const hauteurReference = hauteurBareme(ccr);
-    const hauteurCm = Math.max(H_MIN_STEP, Math.min(H_MAX_STEP, hauteurReference));
-    const plan = { ccr, hauteurReference, hauteurCm, ajustee: hauteurCm !== hauteurReference, paliers: [] };
+    const plan = { ccr, cadencesPrevues: cadencesPrevues(ccr), horsDomaine: ccr < METS_MIN || ccr > METS_MAX, paliers: [] };
     plan.paliers.push(palier(plan, 1, (ccr - 1) / FACTEUR * 0.5));
     return plan;
   }
@@ -116,7 +139,7 @@ const CARDIOTEST = (() => {
   function suivant(plan, difficulte) {
     const dernier = plan.paliers[plan.paliers.length - 1];
     dernier.difficulte = difficulte;
-    const arret = doitArreter(plan.ccr, difficulte);
+    const arret = doitArreter(plan.ccr, difficulte, dernier.n);
     if (arret) { plan.arret = arret; return null; }
     const p = palier(plan, dernier.n + 1, dernier.puissance * NIVEAUX[difficulte].progression);
     if (p.tropRapide) {
@@ -177,7 +200,7 @@ const CARDIOTEST = (() => {
     return { categorie: cat[0], sousCategorie: cat[1], ...s, pctCso: pct, zone: z[1], indexZone: iz, position };
   }
 
-  return { FACTEUR, H_MIN_STEP, H_MAX_STEP, CADENCE_MAX, ITEMS, JOGGING, ESCALIERS, NIVEAUX, TRES_DIFFICILE,
-           etape1, ccrEstimee, hauteurBareme, cadence, demarrer, suivant, doitArreter, resultat, seuils, categorie };
+  return { FACTEUR, H_MIN_STEP, H_MAX_STEP, CADENCE_MAX, NB_PALIERS, METS_MIN, METS_MAX, ITEMS, JOGGING, ESCALIERS, NIVEAUX, TRES_DIFFICILE,
+           etape1, ccrEstimee, cadencesPrevues, cadence, hauteurPour, demarrer, suivant, doitArreter, resultat, seuils, categorie };
 })();
 if (typeof module !== "undefined") module.exports = CARDIOTEST;

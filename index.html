@@ -188,11 +188,11 @@
     <div class="carte" style="margin-top:10px">
       <div class="question">Votre test est prêt</div>
       <div class="infos">
-        <div><b id="estHaut"></b><span>hauteur du step</span></div>
+        <div><b id="estHaut"></b><span>hauteur du 1er palier</span></div>
         <div><b id="estCad"></b><span>cadence du 1er palier</span></div>
         <div><b>45 s / 30 s</b><span>effort / récupération</span></div>
       </div>
-      <div class="note">À chaque palier, suivez le rythme des lumières pendant 45 s. Pendant les 30 s de récupération, dites comment vous vous sentez : la cadence suivante en dépend. Le step garde la même hauteur pendant tout le test.</div>
+      <div class="note">À chaque palier, suivez le rythme des lumières pendant 45 s. Pendant les 30 s de récupération, dites comment vous vous sentez : la hauteur du step et la cadence du palier suivant en dépendent. Le step se règle tout seul pendant la récupération.</div>
       <div id="estAvert"></div>
       <details><summary>Voir le détail du calcul</summary><div class="detail" id="detailCalc"></div></details>
     </div>
@@ -241,7 +241,7 @@
     <div class="carte" style="margin-top:22px;padding:16px 22px">
       <details style="margin:0"><summary>Détails du test</summary>
         <div class="detail" id="finCalc"></div>
-        <div style="overflow-x:auto"><table><thead><tr><th>Palier</th><th>Cadence cible</th><th>Cadence moyenne</th><th>Dans le rythme</th><th>W/kg</th><th>METs</th><th>Temps</th><th>Ressenti</th></tr></thead><tbody id="tabRes"></tbody></table></div>
+        <div style="overflow-x:auto"><table><thead><tr><th>Palier</th><th>Hauteur</th><th>Cadence cible</th><th>Cadence moyenne</th><th>Dans le rythme</th><th>W/kg</th><th>METs</th><th>Temps</th><th>Ressenti</th></tr></thead><tbody id="tabRes"></tbody></table></div>
         <button class="lien" style="color:var(--v2)" id="btnCsv">Exporter les mesures (CSV)</button>
       </details>
     </div>
@@ -465,10 +465,11 @@ function finQuestionnaire(){
   estimation = { r, rep: repCond, est };
   $("estMets").innerHTML = `${fr(est.ccr, 1)}<small>METs</small>`;
   $("puceMets").textContent = fr(est.ccr, 1) + " METs"; $("puceEstim").style.display = "";
-  $("estHaut").textContent = plan.hauteurCm + " cm";
+  $("estHaut").textContent = fr(p1.hauteurCm, 1) + " cm";
   $("estCad").textContent = Math.round(p1.cadence) + " mpm";
   let av = "";
-  if(plan.ajustee) av += `<div class="avert">Le barème CardioTest donne ${plan.hauteurReference} cm, sous le minimum du DigiStep : le step sera à ${plan.hauteurCm} cm et la cadence est recalculée pour garder la même puissance.</div>`;
+  if(plan.horsDomaine) av += `<div class="avert">L'algorithme de D. Mercier prévoit les cadences entre ${CT.METS_MIN} et ${CT.METS_MAX} METs : elles sont calculées avec ${est.ccr > CT.METS_MAX ? CT.METS_MAX : CT.METS_MIN} METs.</div>`;
+  if(p1.horsPlage) av += `<div class="avert">Aucune hauteur du DigiStep (13 à 38 cm) ne donne la cadence prévue (${Math.round(p1.cadencePrevue)} mpm) : le step sera à ${fr(p1.hauteurCm, 1)} cm et la cadence est recalculée pour garder la même puissance.</div>`;
   if(e.I < 8 || e.I > 50) av += `<div class="avert">Poids et taille hors de la plage habituelle de la formule : vérifiez-les.</div>`;
   if(p1.tropRapide){ av += `<div class="avert">Le premier palier demanderait ${Math.round(p1.cadence)} mpm, au-delà du maximum du step (${CT.CADENCE_MAX}) : test impossible.</div>`; estimation = null; }
   $("estAvert").innerHTML = av;
@@ -480,7 +481,8 @@ function finQuestionnaire(){
     `METs.1 = ${fr(e.mets1)} → question ${e.question === "jogging" ? "course (METs.1 ≥ 12)" : "escaliers (METs.1 < 12)"}`,
     est.question === "jogging" && est.mets2 === 0 ? `Ne court pas : CCR estimée = METs.1 = <b>${fr(est.ccr)} METs</b>`
       : `METs.2 (${lib}) = ${fr(est.mets2, 1)} → CCR estimée = (${fr(est.mets1)} + ${fr(est.mets2, 1)}) / 2 = <b>${fr(est.ccr)} METs</b>`,
-    `Palier 1 : ${fr(p1.puissance, 3)} W/kg (50 % de la capacité estimée) → ${fr(p1.cadence, 1)} mpm à ${plan.hauteurCm} cm`
+    `Palier 1 : ${fr(p1.puissance, 3)} W/kg (50 % de la capacité estimée) → cadence prévue ${fr(p1.cadencePrevue, 1)} mpm → step à ${fr(p1.hauteurCm, 1)} cm`,
+    `Cadences prévues des 7 paliers (D. Mercier) : ${plan.cadencesPrevues.map(c => Math.round(c)).join(" · ")} mpm — la hauteur de chaque palier se calcule après la réponse au palier précédent`
   ].join("<br>");
   montrer("eEstim");
 }
@@ -510,9 +512,9 @@ async function demarrer(p){
     let pal = plan.paliers[0];
     afficherPalier(pal); dessinerPhases();
     test.phase = "reglage";
-    await allerA(mmStep(plan.hauteurCm), p.tMax);
+    await allerA(mmStep(pal.hauteurCm), p.tMax);
     test.phase = "prep";
-    await compteARebours(p.dPrep, `Montez sur le step — 1er palier à ${Math.round(pal.cadence)} mpm`, "c'est parti dans");
+    await compteARebours(p.dPrep, `Montez sur le step — 1er palier : ${fr(pal.hauteurCm, 1)} cm, ${Math.round(pal.cadence)} mpm`, "c'est parti dans");
 
     while(true){
       // ---- Effort
@@ -530,6 +532,8 @@ async function demarrer(p){
       const suivant = await recuperation(pal, p);
       if(!suivant){ await conclure(pal, p.dSerie, "Fin du test : " + plan.arret); return; }
       pal = suivant;
+      test.phase = "reglage";
+      await attendreHauteur(mmStep(pal.hauteurCm), p.tMax);    // le step finit de se régler s'il n'a pas eu le temps
     }
   }catch(e){
     if(e !== "annule") { console.error(e); alerteTest(String(e.message || e)); }
@@ -543,7 +547,7 @@ async function recuperation(pal, p){
     rep = d;
     suivant = CT.suivant(test.plan, d);
     dessinerPhases();
-    if(suivant){ montrerCalcul(pal, suivant); afficherPalier(suivant); }
+    if(suivant){ montrerCalcul(pal, suivant); afficherPalier(suivant); etatStep.etat = ""; envoyer("H" + mmStep(suivant.hauteurCm)); }
     else montrerFin(test.plan.arret);
   });
   const t0 = Date.now();
@@ -555,7 +559,7 @@ async function recuperation(pal, p){
     if(rep !== null && !suivant) return null;                 // critère d'arrêt atteint
     if(rep !== null && (reste <= 0 || prendrePasser())) break;
     if(rep === null && reste <= 0) $("libPhase").textContent = "En attente de votre réponse…";
-    else if(rep !== null) $("libPhase").textContent = `Récupération — prochain palier à ${Math.round(suivant.cadence)} mpm`;
+    else if(rep !== null) $("libPhase").textContent = `Récupération — le step se règle à ${fr(suivant.hauteurCm, 1)} cm`;
     await attendre(100);
   }
   cacherCarte();
@@ -595,8 +599,8 @@ function demanderSecondes(){
 function montrerCalcul(pal, s){
   const a = $("algoRes"); a.style.display = "block";
   const aug = Math.round((NIV(pal.difficulte).progression - 1) * 100);
-  a.innerHTML = `Palier ${s.n} : <b>${Math.round(s.cadence)} mpm</b> — puissance +${aug} %
-    <small>${fr(s.puissance, 3)} W/kg (${fr(s.metsPalier)} METs), step toujours à ${test.plan.hauteurCm} cm.</small>`;
+  a.innerHTML = `Palier ${s.n} : step à <b>${fr(s.hauteurCm, 1)} cm</b>, <b>${Math.round(s.cadence)} mpm</b> — puissance +${aug} %
+    <small>${fr(s.puissance, 3)} W/kg (${fr(s.metsPalier)} METs). Algorithme D. Mercier : hauteur calculée pour obtenir la cadence prévue à ce palier${s.horsPlage ? ` (${Math.round(s.cadencePrevue)} mpm impossible dans la course du step : cadence recalculée)` : ""}.</small>`;
 }
 function montrerFin(raison){ const a = $("algoRes"); a.style.display = "block"; a.innerHTML = `<b>Fin du test</b> : ${raison}.`; }
 function afficherPalier(pal){
@@ -720,7 +724,7 @@ function terminer(res, raison){
     $("finJauge").innerHTML = `<div class="jauge">${ZONES.map(x => `<span style="background:${x[1]}">${x[0]}</span>`).join("")}</div>
       <div class="curseur" style="left:calc(6px + (100% - 12px) * ${(l.indexZone + l.position) / 5})"></div>`; $("finJauge").style.display = "";
     $("finTitre").textContent = "BRAVO POUR VOTRE TEST";
-    $("finCalc").innerHTML = `${raison}.<br>CCR estimée au départ : ${fr(test.p.est.ccr)} METs — step à ${test.plan.hauteurCm} cm.<br>
+    $("finCalc").innerHTML = `${raison}.<br>CCR estimée au départ : ${fr(test.p.est.ccr)} METs.<br>
       ${fr(res.ccr / l.cso * 100, 0)} % du Capital Santé Optimal (CSO = ${fr(l.cso)} METs pour ${r.age} ans, ${r.sexe === 0 ? "femme" : "homme"}) — minimum requis ${fr(l.minimum)} METs.<br>
       Puissance atteinte (${regle}) : ${fr(res.w, 3)} W/kg × 0,87 × ratio « ${libDiff} » ${fr(res.ratio, 3)} = ${fr(res.wReel, 3)} W/kg → × ${fr(CT.FACTEUR, 3)} + 1 = <b>${fr(res.ccr)} METs</b>
       ${res.palier1Seul && res.duree < 12 ? `<br><b style="color:var(--rouge)">Arrêt dans les 12 premières secondes du palier 1 : résultat seulement indicatif.</b>` : ""}`;
@@ -733,10 +737,10 @@ function terminer(res, raison){
     const moy = s.mesures && s.mesures.length ? s.mesures.reduce((a,b)=>a+b,0) / s.mesures.length : null;
     const pct = s.total ? Math.round(s.dansTol / s.total * 100) : null;
     const n = s.difficulte !== undefined ? NIV(s.difficulte) : null;
-    return `<tr><td>${s.n}</td><td>${s.cadence.toFixed(1)}</td><td>${moy === null ? "—" : moy.toFixed(1)}</td><td>${pct === null ? "—" : pct + " %"}</td>
+    return `<tr><td>${s.n}</td><td>${fr(s.hauteurCm, 1)} cm</td><td>${s.cadence.toFixed(1)}</td><td>${moy === null ? "—" : moy.toFixed(1)}</td><td>${pct === null ? "—" : pct + " %"}</td>
       <td>${s.puissance.toFixed(3)}</td><td>${s.metsPalier.toFixed(2)}</td><td>${s.temps} s</td>
       <td>${n ? `<b style="color:${n.coul}">${n.lib}</b>` : "—"}</td></tr>`;
-  }).join("") || `<tr><td colspan="8">Aucun palier effectué</td></tr>`;
+  }).join("") || `<tr><td colspan="9">Aucun palier effectué</td></tr>`;
   montrer("eFin");
 }
 $("btnRetour").onclick = () => montrer("eAccueil");
@@ -744,7 +748,7 @@ $("btnCsv").onclick = () => {
   const res = test.resultat, l = test.lecture;
   const pal = test.plan.paliers.filter(s => s.fait).map(s => ["palier", s.n, s.hauteurCm, s.cadence.toFixed(1), s.puissance.toFixed(4), s.temps, s.difficulte !== undefined ? NIV(s.difficulte).lib : ""]);
   const lignes = [
-    ["ccr_estimee_mets", test.p.est.ccr.toFixed(3)], ["hauteur_cm", test.plan.hauteurCm],
+    ["ccr_estimee_mets", test.p.est.ccr.toFixed(3)],
     ["ccr_evaluee_mets", res ? res.ccr.toFixed(3) : ""], ["vo2max_ml_min_kg", res ? res.vo2max.toFixed(1) : ""],
     ["categorie", l ? l.categorie + (l.sousCategorie ? " - " + l.sousCategorie : "") : ""], [],
     ["type","palier","hauteur_cm","cadence_cible","w_kg","temps_s","difficulte"], ...pal, [],
@@ -765,8 +769,8 @@ function anneau(reste, total, titre){
 function phase(lib, titre, urg){ $("libPhase").textContent = lib; $("libPhase").className = "phaseLib" + (urg ? " urg" : ""); if(titre) $("titreChrono").textContent = titre; }
 function dessinerPhases(){
   const plan = test.plan, cour = test.courant ? test.courant.n : 1;
-  const cases = plan.paliers.map(s => `<span class="${s.fait ? "fait" : (s.n === cour ? "actif" : "")}">Palier ${s.n} · ${Math.round(s.cadence)} mpm</span>`);
-  if(!plan.arret) cases.push(`<span>Palier ${plan.paliers.length + 1} · selon ressenti</span>`);
+  const cases = plan.paliers.map(s => `<span class="${s.fait ? "fait" : (s.n === cour ? "actif" : "")}">Palier ${s.n} · ${fr(s.hauteurCm, 1)} cm · ${Math.round(s.cadence)} mpm</span>`);
+  if(!plan.arret && plan.paliers.length < CT.NB_PALIERS) cases.push(`<span>Palier ${plan.paliers.length + 1} · selon ressenti</span>`);
   $("paliers").innerHTML = cases.join("");
 }
 // Métronome visuel : reproduit les LED du step (pied gauche monte, droit monte, gauche descend, droit descend)
