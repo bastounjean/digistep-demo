@@ -1,0 +1,183 @@
+/* =====================================================================
+   CardioTest V5 — portage JavaScript
+   Source : « CardioTest_Algorithmes_Reference_V5 » et
+            « Calculs CardioTest - V5 (MAJ 10_03_2026).xlsx »
+   Questionnaire -> CCR estimée -> hauteur (fixe) + cadence de chaque palier
+   -> CCR évaluée -> catégorie du résultat.
+   Écarts volontaires avec la référence (le step ne peut pas faire autrement) :
+   - 10 cm est sous la course du DigiStep : on prend 13 cm et on recalcule la
+     cadence à cette hauteur (la puissance demandée reste la même) ;
+   - l'ESP32 limite la cadence des LED à CADENCE_MAX : un palier au-delà n'est
+     pas lancé et le test s'arrête sur le palier précédent.
+   ===================================================================== */
+const CARDIOTEST = (() => {
+  const FACTEUR = 3.278576551;          // METs -> W/kg propre au step
+  const H_MIN_STEP = 13, H_MAX_STEP = 38; // course du DigiStep (cm)
+  const CADENCE_MAX = 200;              // limite de l'ESP32 (commande C)
+
+  // ---------------------------------------------------------------- questionnaire
+  // Chaque item : modalités de la plus basse à la plus haute, avec leurs points
+  const ITEMS = {
+    sexe:       { lib: "Sexe", choix: [["Femme", 5], ["Homme", 10]] },
+    travail:    { lib: "Effort au travail", choix: [["Sédentaire", 1], ["Peu intense", 4], ["Moyennement intense", 7], ["Intense", 10]] },
+    activite:   { lib: "Type d'activité physique", choix: [["Aucune", 1], ["Légère", 4], ["Modérée", 7], ["Intense", 10]] },
+    frequence:  { lib: "Fréquence d'activité", choix: [["1 à 2 fois par semaine", 1], ["2 à 3 fois", 4], ["4 à 5 fois", 7], ["5 fois et plus", 10]] },
+    cigarettes: { lib: "Cigarettes par jour", choix: [["16 et plus", 1], ["3 à 15", 4], ["1 à 2", 7], ["Ne fume pas", 10]] },
+    surpoids:   { lib: "Surplus de poids", choix: [["Plus de 20 kg", 1], ["10 à 20 kg", 4], ["5 à 10 kg", 7], ["0 à 5 kg", 10]] },
+    experience: { lib: "Expérience sportive", choix: [["Aucune", 5], ["Un peu entraîné", 20], ["Régionale", 35], ["Nationale et plus", 50]] }
+  };
+  // Question conditionnelle : jogging si METs.1 >= 12, escaliers sinon (valeur = METs.2)
+  const SEUIL_JOGGING = 12;
+  const JOGGING = [["Je ne cours pas", 0], ["Je ne sais pas", 12.5], ["8 à 10 km/h", 12.5], ["10 à 12 km/h", 15], ["12 km/h et plus", 17.5]];
+  const ESCALIERS = [["Très essoufflant", 4.5], ["Essoufflant", 7], ["Normal", 9.5], ["Facile", 12]];
+
+  const poly = (c, x) => c.reduce((s, ci, i) => s + ci * Math.pow(x, i), 0);
+  const ratioAge = age => poly([0.686218609, 0.0305721119, -0.00098024936, 1.16490281e-05, -5.08969451e-08], age);
+  const indiceCorpulence = (poids, tailleCm) => poids / Math.pow(tailleCm / 100, 2.5);
+  const ratioCorpulence = I => poly([-0.528008754113617, 0.331078457062336, -0.02752063410371, 0.001136286976362,
+                                     -2.546713021e-05, 2.95174663e-07, -1.387675e-09], I);
+
+  // r = { sexe, age, poids, taille, travail, activite, frequence, cigarettes, surpoids, experience }
+  // (les items valent l'indice de la modalité choisie, 0 = la plus basse)
+  // Renvoie METs.1 et la question conditionnelle à poser.
+  function etape1(r) {
+    let points = 0;
+    for (const k of Object.keys(ITEMS)) {
+      if (k === "frequence" && r.activite === 0) continue;   // « aucune activité » : question sautée, 0 point
+      points += ITEMS[k].choix[r[k]][1];
+    }
+    const mets0 = points / 5;
+    const rAge = ratioAge(r.age), I = indiceCorpulence(r.poids, r.taille), rImc = ratioCorpulence(I);
+    const mets1 = mets0 * rAge * rImc;
+    return { points, mets0, rAge, I, rImc, mets1, question: mets1 >= SEUIL_JOGGING ? "jogging" : "escaliers" };
+  }
+
+  // reponse = indice dans JOGGING ou ESCALIERS selon la question posée
+  function ccrEstimee(r, reponse) {
+    const e = etape1(r);
+    const liste = e.question === "jogging" ? JOGGING : ESCALIERS;
+    const mets2 = liste[reponse][1];
+    const ccr = (e.question === "jogging" && mets2 === 0) ? e.mets1 : (e.mets1 + mets2) / 2;
+    return { ...e, mets2, ccr };
+  }
+
+  // ---------------------------------------------------------------- hauteur et cadence
+  // Barème appliqué à la CCR estimée NON arrondie
+  function hauteurBareme(ccr) {
+    if (ccr < 3.5) return 10;
+    if (ccr < 5.5) return 15;
+    if (ccr < 8) return 20;
+    if (ccr < 10.5) return 25;
+    if (ccr < 13) return 30;
+    return 35;
+  }
+  function cadence(P, h) {
+    const a = poly([-39.2194892, 6.33514835, -0.494132686, 0.0241792239, -7.33581462e-04, 1.24148793e-05, -8.87014177e-08], h);
+    const b = poly([202.127323, -16.2420207, 0.875934541, -0.0341306474, 8.9102288e-04, -1.35926142e-05, 9.01615735e-08], h);
+    return a * P * P + b * P;
+  }
+
+  // Difficultés : ratio de progression vers le palier suivant, ratio final (extrapolation vers le maximum)
+  const NIVEAUX = [
+    { id: 0, lib: "Très facile",      coul: "#1b6e3c", progression: 1.40, final: 1.369 },
+    { id: 1, lib: "Facile",           coul: "#2fa65a", progression: 1.35, final: 1.298 },
+    { id: 2, lib: "Assez facile",     coul: "#8cc63f", progression: 1.30, final: 1.233 },
+    { id: 3, lib: "Moyen",            coul: "#e0b400", progression: 1.25, final: 1.176 },
+    { id: 4, lib: "Un peu difficile", coul: "#f08a1c", progression: 1.20, final: 1.126 },
+    { id: 5, lib: "Difficile",        coul: "#d9481f", progression: 1.15, final: 1.083 },
+    { id: 6, lib: "Très difficile",   coul: "#9e1a1a", progression: null, final: null }
+  ];
+  const TRES_DIFFICILE = 6;
+  // « Très difficile » : selon les secondes supplémentaires que la personne pense pouvoir tenir
+  const FINAL_TRES_DIFFICILE = { 10: 1.048, 5: 1.020, 0: 1.000 };
+
+  function doitArreter(ccr, difficulte) {
+    if (ccr < 5 && difficulte >= 4) return "CCR estimée < 5 METs et difficulté « Un peu difficile » ou plus";
+    if (ccr >= 5 && ccr < 10 && difficulte >= 5) return "CCR estimée entre 5 et 10 METs et difficulté « Difficile » ou plus";
+    if (difficulte >= TRES_DIFFICILE) return "difficulté « Très difficile »";
+    return null;
+  }
+
+  function palier(plan, n, P) {
+    const c = cadence(P, plan.hauteurCm);
+    return { n, puissance: P, metsPalier: P * FACTEUR + 1, cadence: c, hauteurCm: plan.hauteurCm, tropRapide: c > CADENCE_MAX };
+  }
+
+  // Plan du test : hauteur fixe, palier 1 = 50 % de la capacité estimée
+  function demarrer(ccr) {
+    const hauteurReference = hauteurBareme(ccr);
+    const hauteurCm = Math.max(H_MIN_STEP, Math.min(H_MAX_STEP, hauteurReference));
+    const plan = { ccr, hauteurReference, hauteurCm, ajustee: hauteurCm !== hauteurReference, paliers: [] };
+    plan.paliers.push(palier(plan, 1, (ccr - 1) / FACTEUR * 0.5));
+    return plan;
+  }
+
+  // Après la réponse au palier courant : palier suivant, ou null si le test s'arrête (plan.arret dit pourquoi)
+  function suivant(plan, difficulte) {
+    const dernier = plan.paliers[plan.paliers.length - 1];
+    dernier.difficulte = difficulte;
+    const arret = doitArreter(plan.ccr, difficulte);
+    if (arret) { plan.arret = arret; return null; }
+    const p = palier(plan, dernier.n + 1, dernier.puissance * NIVEAUX[difficulte].progression);
+    if (p.tropRapide) {
+      plan.arret = `le palier ${p.n} demanderait ${Math.round(p.cadence)} mpm, au-delà de la cadence maximale du step (${CADENCE_MAX} mpm)`;
+      return null;
+    }
+    plan.paliers.push(p);
+    return p;
+  }
+
+  // ---------------------------------------------------------------- CCR évaluée
+  // paliersFaits : paliers effectués dans l'ordre ; duree : secondes tenues dans le dernier (sur 45) ;
+  // difficulte : ressenti au moment de l'arrêt ; secondesEnPlus : 0, 5 ou 10 si « Très difficile »
+  function resultat(paliersFaits, duree, difficulte, secondesEnPlus) {
+    if (!paliersFaits.length) return null;
+    const dern = paliersFaits[paliersFaits.length - 1];
+    const prec = paliersFaits.length >= 2 ? paliersFaits[paliersFaits.length - 2] : null;
+    const d = Math.max(0, Math.min(45, duree));
+    let w;
+    if (!prec) w = dern.puissance;                       // palier 1 : pas de palier précédent
+    else if (d < 12) w = prec.puissance;
+    else w = prec.puissance + (dern.puissance - prec.puissance) * (d - 12) / 33;
+    const ratio = difficulte === TRES_DIFFICILE ? FINAL_TRES_DIFFICILE[secondesEnPlus || 0] : NIVEAUX[difficulte].final;
+    const wReel = w * 0.87 * ratio;
+    const ccr = wReel * FACTEUR + 1;
+    return { w, duree: d, ratio, wReel, ccr, vo2max: ccr * 3.5, palier1Seul: !prec };
+  }
+
+  // ---------------------------------------------------------------- lecture du résultat
+  function seuils(age, sexe) {          // sexe : 0 = femme, 1 = homme
+    const f = sexe === 0;
+    const cso = f ? 16.52511403 - 0.041115275 * age - 0.0004250316 * age * age
+                  : 18.60931605 - 0.047889452 * age - 0.000496859 * age * age;
+    const severe = f ? 6.4332023612 - 0.048089172517 * age + 0.00004810890955 * age * age
+                     : 7.7829549464 - 0.045338650145 * age - 0.000057475003612 * age * age;
+    const moderee = f ? 9.3074822368 - 0.039622438189 * age - 0.00012842044974 * age * age
+                      : 10.811418979 - 0.039797209069 * age - 0.00023201531745 * age * age;
+    return { cso, minimum: cso * 0.8, severe, moderee };
+  }
+  function categorie(ccr, age, sexe) {
+    const s = seuils(age, sexe), x = ccr, c = s.cso;
+    let cat;
+    if (x < s.severe) cat = ["Amélioration requise", "Limitation sévère"];
+    else if (x < s.moderee) cat = ["Amélioration requise", "Limitation modérée"];
+    else if (x < c * 0.7) cat = ["Amélioration requise", "Limitation minime"];
+    else if (x < c * 0.8) cat = ["Amélioration souhaitée", ""];
+    else if (x < c * 0.9) cat = ["CCR suffisante", "Aucune limitation"];
+    else if (x < c) cat = ["Bonne CCR", "Actif"];
+    else if (x < c * 1.2) cat = ["Capital Santé Optimal", "Sportif"];
+    else cat = ["Capital Santé Optimal", "Athlète"];
+    // jauge : zone de couleur et position (0 à 1) dans la zone
+    const pct = x / c;
+    const zones = [[0.70, "rouge", 0.20, 0.50], [0.80, "orange", 0.70, 0.10], [0.90, "jaune", 0.80, 0.10],
+                   [1.00, "verte", 0.90, 0.10], [Infinity, "bleue", 1.00, 0.20]];
+    const iz = zones.findIndex(z => pct < z[0]);
+    const z = zones[iz];
+    const position = Math.max(0, Math.min(1, (pct - z[2]) / z[3]));
+    return { categorie: cat[0], sousCategorie: cat[1], ...s, pctCso: pct, zone: z[1], indexZone: iz, position };
+  }
+
+  return { FACTEUR, H_MIN_STEP, H_MAX_STEP, CADENCE_MAX, ITEMS, JOGGING, ESCALIERS, NIVEAUX, TRES_DIFFICILE,
+           etape1, ccrEstimee, hauteurBareme, cadence, demarrer, suivant, doitArreter, resultat, seuils, categorie };
+})();
+if (typeof module !== "undefined") module.exports = CARDIOTEST;
