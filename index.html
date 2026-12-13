@@ -201,7 +201,7 @@
         <div><b id="estCad"></b><span>cadence du 1er palier</span></div>
         <div><b>45 s / 30 s</b><span>effort / récupération</span></div>
       </div>
-      <div class="note">À chaque palier, suivez le rythme des lumières et des bips pendant 45 s (cadence acceptable : ± 2 %). Ensuite, 30 s de repos : 10 s pour dire comment vous vous sentez (la hauteur du step et la cadence du palier suivant en dépendent), puis 20 s pendant lesquelles le step se règle et le nouveau rythme est donné.</div>
+      <div class="note">À chaque palier, suivez le rythme des lumières et des bips pendant 45 s (cadence acceptable : ± 2 %). Ensuite, 30 s de repos : 10 s pour dire comment vous vous sentez (la hauteur du step et la cadence du palier suivant en dépendent), puis 20 s pendant lesquelles le step se règle ; le nouveau rythme est donné dans les 10 dernières secondes.</div>
       <div id="estAvert"></div>
       <details><summary>Voir le détail du calcul</summary><div class="detail" id="detailCalc"></div></details>
     </div>
@@ -270,7 +270,7 @@
 </div>
 <div class="toast" id="toast"></div>
 
-<script src="cardiotest_v5.js?v=2026-12-11c"></script>
+<script src="cardiotest_v5.js?v=2026-12-13"></script>
 <script>
 /* =====================================================================
    PROTOCOLE (lignes de texte terminées par \n)
@@ -286,7 +286,7 @@
    ===================================================================== */
 // Protocole CardioTest : fixe
 // Série de 45 s, puis 30 s de repos : 10 s pour répondre à la difficulté + 20 s pour que le step se règle
-// (le rythme du palier suivant est déjà donné pendant ces 20 s). Avant le palier 1 : 10 s de rythme (dPrep).
+// (le rythme du palier suivant n'est donné que dans les 10 dernières secondes du repos, dPrep). Avant le palier 1 : 10 s de rythme (dPrep).
 const PROTO = { dSerie: 45, dPause: 30, dReponse: 10, dReglage: 20, dPrep: 10, hBas: 130, tMax: 30 };
 
 const $ = id => document.getElementById(id);
@@ -568,13 +568,13 @@ function siMax(pal){
 }
 const txtSiMax = pal => { const x = siMax(pal); return `si c'était votre effort maximal : ${fr(x.mets, 1)} METs (${fr(x.pct, 0)} % du CSO)`; };
 
-// Repos de 30 s : la personne répond (10 s prévues), puis le step se règle pendant 20 s
-// et le rythme du palier suivant est déjà donné. Le palier suivant démarre à 30 s,
+// Repos de 30 s : la personne répond (10 s prévues), puis le step se règle pendant 20 s.
+// Le rythme du palier suivant n'est donné que dans les 10 dernières secondes, pour qu'on sente bien le repos. Le palier suivant démarre à 30 s,
 // ou 20 s après la réponse si elle a pris plus de 10 s, et seulement quand le step est en place.
 const stepEnPlace = h => etatStep.etat === "ATTEINT"
   || (etatStep.pos !== null && Math.abs(etatStep.pos - h) <= 3 && etatStep.etat !== "MONTEE" && etatStep.etat !== "DESCENTE");
 async function recuperation(pal, p){
-  let rep = null, suivant = null, tRep = 0, rythme = false;
+  let rep = null, suivant = null, tRep = 0, rythme = false, carte = true;
   const reel = pal.cadenceReelle == null ? "cadence non mesurée" : `cadence réelle ${fr(pal.cadenceReelle, 1)} mpm`;
   demanderDifficulte(`Palier ${pal.n} terminé · ${reel} · ${txtSiMax(pal)}`).then(d => {
     if(test.annule) return;
@@ -597,15 +597,19 @@ async function recuperation(pal, p){
     } else {
       // fin du repos : 30 s après la fin de la série, et au moins 20 s après la réponse
       const total = Math.max(p.dPause, (tRep - t0) / 1000 + p.dReglage), reste = total - ecoule;
-      if(!rythme && Date.now() - tRep > 1500){                // laisser lire le calcul, puis donner le nouveau rythme
-        cacherCarte(); await lancerRythme(suivant); rythme = true;
+      if(carte && Date.now() - tRep > 1500){ cacherCarte(); carte = false; }   // laisser lire le calcul
+      if(!rythme && reste <= p.dPrep){                          // 10 dernières secondes : le nouveau rythme démarre
+        if(carte){ cacherCarte(); carte = false; }
+        await lancerRythme(suivant); rythme = true;
         phase("", "c'est parti dans");
       }
       anneau(reste, total);
       const h = mmStep(suivant.hauteurCm), place = stepEnPlace(h);
+      const ou = `${fr(suivant.hauteurCm, 1)} cm (${etatStep.pos === null ? "—" : Math.round(etatStep.pos)} / ${h} mm)`;
       if(rythme) $("libPhase").textContent = place
         ? `Palier ${suivant.n} : prenez le rythme, ${Math.round(suivant.cadence)} mpm — montée, montée, descente, descente`
-        : `Le step se règle à ${fr(suivant.hauteurCm, 1)} cm (${etatStep.pos === null ? "—" : Math.round(etatStep.pos)} / ${h} mm) — écoutez le nouveau rythme`;
+        : `Le step se règle à ${ou} — écoutez le nouveau rythme`;
+      else if(!carte) $("libPhase").textContent = place ? "Repos — le step est en place" : `Repos — le step se règle à ${ou}`;
       if(prendrePasser() || (reste <= 0 && place)) break;
       if(reste <= -p.tMax) throw new Error("Le step n'a pas atteint " + h + " mm à temps");
     }
