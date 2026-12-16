@@ -118,6 +118,15 @@
   .stats{display:flex;gap:12px;justify-content:center;margin-top:16px;flex-wrap:wrap}
   .stats div{background:#ffffff22;border-radius:12px;padding:8px 16px;font-size:11px;font-weight:600;min-width:110px}
   .stats b{display:block;font-size:24px}
+  .reglage{margin:14px auto 0;max-width:460px;background:#ffffff22;border-radius:16px;padding:14px 18px}
+  .reglage .rgTitre{font-size:24px;font-weight:800}
+  .reglage .rgBarre{position:relative;height:14px;border-radius:7px;background:#ffffff33;margin:12px 0 8px}
+  .reglage .rgBarre i{position:absolute;left:0;top:0;bottom:0;border-radius:7px;background:linear-gradient(90deg,var(--o1),var(--o2));transition:width .3s}
+  .reglage .rgBarre b{position:absolute;top:-5px;width:4px;height:24px;margin-left:-2px;border-radius:2px;background:#fff;box-shadow:0 0 0 2px var(--v2)}
+  .reglage .rgSous{font-size:13px;opacity:.9}
+  .confirmer p{margin:4px 0 16px;color:var(--muted);font-size:14px}
+  .confirmer .boutons{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+  .confirmer .boutons button{padding:14px 22px;border-radius:30px;font-weight:700;font-size:15px}
   .verdict{margin-top:10px;font-weight:700;font-size:15px;min-height:22px}
   .verdict.ok{color:#9ff0c4} .verdict.moy{color:#ffe08a} .verdict.ko{color:#ffb4ab}
   .arret{margin-top:22px;background:transparent;border:2px solid #fff;color:#fff;border-radius:8px;padding:10px 34px;font-weight:700;font-size:15px}
@@ -218,6 +227,11 @@
       <div class="centre"><b id="chrono">0</b><span id="titreChrono">secondes</span></div>
     </div>
     <div class="phaseLib" id="libPhase"></div>
+    <div class="reglage" id="reglage" style="display:none">
+      <div class="rgTitre" id="rgTitre"></div>
+      <div class="rgBarre"><i id="rgBarre"></i><b id="rgCible"></b></div>
+      <div class="rgSous" id="rgSous"></div>
+    </div>
     <div class="zoneStep" id="zoneStep">
       <div class="step"><div class="pas" id="p0"></div><div class="pas" id="p1"></div><div class="plateau"></div><div class="pied" style="left:8%"></div><div class="pied" style="right:8%"></div><div class="pas" id="p2"></div><div class="pas" id="p3"></div></div>
       <div class="stats">
@@ -540,6 +554,11 @@ async function demarrer(p){
   try{
     let pal = plan.paliers[0];
     afficherPalier(pal); dessinerPhases();
+    test.phase = "confirmation";
+    if(!await confirmerMontee(pal)){
+      Object.assign(test, { enCours:false, annule:true, phase:"" });
+      montrer("eEstim"); return;
+    }
     test.phase = "reglage";
     await allerA(mmStep(pal.hauteurCm), p.tMax);
 
@@ -622,6 +641,7 @@ async function recuperation(pal, p){
       anneau(reste, total);
       const h = mmStep(suivant.hauteurCm), place = stepEnPlace(h);
       const ou = `${fr(suivant.hauteurCm, 1)} cm (${etatStep.pos === null ? "—" : Math.round(etatStep.pos)} / ${h} mm)`;
+      if(!carte && !place) montrerReglage(h); else cacherReglage();
       if(rythme) $("libPhase").textContent = place
         ? `Palier ${suivant.n} : prenez le rythme, ${Math.round(suivant.cadence)} mpm — montée, montée, descente, descente`
         : `Le step se règle à ${ou} — écoutez le nouveau rythme`;
@@ -631,6 +651,7 @@ async function recuperation(pal, p){
     }
     await attendre(100);
   }
+  cacherReglage();
   if(!rythme){ cacherCarte(); await lancerRythme(suivant); }
   return suivant;
 }
@@ -677,16 +698,46 @@ function afficherPalier(pal){
   $("vReel").textContent = "—"; $("vMoy").textContent = "—"; $("verdict").textContent = "";
 }
 
+// Grand affichage de la hauteur visée pendant que le step bouge (barre = course 13–38 cm du step)
+function montrerReglage(h){
+  const pos = etatStep.pos, cm = x => fr(x / 10, 1);
+  const sens = pos === null ? "se règle" : pos < h - 3 ? "monte" : pos > h + 3 ? "descend" : "est";
+  $("rgTitre").textContent = `Le step ${sens} à ${cm(h)} cm`;
+  $("rgSous").textContent = `Hauteur actuelle : ${pos === null ? "—" : cm(pos) + " cm"} — personne sur le step pendant le réglage`;
+  const pct = x => Math.max(0, Math.min(100, (x - 130) / (380 - 130) * 100));
+  $("rgBarre").style.width = (pos === null ? 0 : pct(pos)) + "%";
+  $("rgCible").style.left = pct(h) + "%";
+  $("reglage").style.display = "";
+}
+function cacherReglage(){ $("reglage").style.display = "none"; }
+
+// Avant la toute première montée : on montre la hauteur et on attend le feu vert
+function confirmerMontee(pal){
+  return new Promise(ok => {
+    $("diffSous").textContent = "Avant de commencer";
+    $("diffTitre").textContent = `Le step va monter à ${fr(pal.hauteurCm, 1)} cm`;
+    $("algoRes").style.display = "none";
+    $("diffs").style.gridTemplateColumns = "1fr";
+    $("diffs").innerHTML = `<div class="confirmer"><p>Hauteur actuelle : ${etatStep.pos === null ? "inconnue" : fr(etatStep.pos / 10, 1) + " cm"}.
+      Vérifiez que personne n'est sur le step et que rien ne gêne sa course. Le step ne montera jamais au-dessus de ${CT.H_MAX_STEP} cm pendant le test.</p>
+      <div class="boutons"><button class="go" id="okMontee">Démarrer la montée <i>↑</i></button>
+      <button class="lien" style="color:var(--v2)" id="annulMontee">Annuler</button></div></div>`;
+    montrerCarte();
+    $("okMontee").onclick = () => { $("diffs").style.gridTemplateColumns = ""; cacherCarte(); ok(true); };
+    $("annulMontee").onclick = () => { $("diffs").style.gridTemplateColumns = ""; cacherCarte(); ok(false); };
+  });
+}
+
 async function allerA(h, tMax){ etatStep.etat = ""; await envoyer("H" + h); await attendreHauteur(h, tMax); }
 async function attendreHauteur(h, tMax){
   const t0 = Date.now();
   while(true){
     verifAnnule();
-    if(etatStep.etat === "ATTEINT") return;
-    if(etatStep.pos !== null && Math.abs(etatStep.pos - h) <= 3 && etatStep.etat !== "MONTEE" && etatStep.etat !== "DESCENTE") return;
+    if(stepEnPlace(h)){ cacherReglage(); return; }
     const reste = tMax - (Date.now() - t0) / 1000;
     anneau(reste, tMax, "réglage");
-    phase(`Le step se règle : ${etatStep.pos === null ? "—" : Math.round(etatStep.pos)} / ${h} mm`);
+    phase(`Réglage du step : ${etatStep.pos === null ? "—" : Math.round(etatStep.pos)} / ${h} mm`);
+    montrerReglage(h);
     if(reste <= 0) throw new Error("Le step n'a pas atteint " + h + " mm à temps");
     await attendre(100);
   }
@@ -813,7 +864,7 @@ function calculsPaliers(){
 
 function terminer(res, raison){
   if(!test.annule) envoyer("H" + test.p.hBas);
-  test.enCours = false; test.courant = null; test.phase = ""; metronome(0);
+  test.enCours = false; test.courant = null; test.phase = ""; metronome(0); cacherReglage();
   cacherCarte();
   test.resultat = res; test.lecture = null;
   $("finSous").textContent = res ? "Le step redescend en position basse. Le détail de votre évaluation est ci-dessous." : (raison || "") + " — le step redescend en position basse.";
