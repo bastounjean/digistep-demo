@@ -91,6 +91,12 @@
   .infos b{display:block;font-size:26px;color:var(--v2)} .infos span{font-size:12px;color:var(--muted)}
   .note{font-size:13px;color:var(--muted);line-height:1.5}
   .avert{background:#fff4e5;color:#9a5a00;border-radius:10px;padding:10px 14px;font-size:13px;margin-top:12px;text-align:left}
+  .manuel{margin-top:10px;background:#f6f3fd;border-radius:14px;padding:14px 16px}
+  .manuel .mLigne{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .manuel input{width:90px;font:inherit;font-size:20px;font-weight:700;text-align:center;padding:8px;border:2px solid var(--line);border-radius:12px;color:var(--ink)}
+  .manuel .mGo{background:var(--v2);color:#fff;border-radius:24px;padding:10px 18px;font-weight:700}
+  .manuel .mStop{background:#d9481f;color:#fff;border-radius:24px;padding:10px 18px;font-weight:700}
+  .manuel .mInfo{margin-top:10px;font-size:13px;color:var(--muted)} .manuel .mInfo b{color:var(--ink)}
   details{margin-top:14px;text-align:left} summary{cursor:pointer;font-size:12px;color:var(--muted);font-weight:600}
   .detail{font-size:12px;color:#5d5874;line-height:1.7;margin-top:8px}
 
@@ -278,6 +284,17 @@
     <div class="question" style="margin:0 0 6px">Réglages</div>
     <div class="note">Le protocole est fixe : 45 s d'effort, 30 s de repos (10 s de réponse + 20 s de réglage du step), hauteur (35 cm maximum) et cadence calculées par l'algorithme de D. Mercier. Le mode démo s'active sur l'écran d'accueil.</div>
     <button class="lien" style="color:var(--v2);margin:0" id="btnExemple">Remplir avec l'exemple du tableur V5</button>
+    <details open id="manuel"><summary>Hauteur manuelle (prototype)</summary>
+      <div class="manuel">
+        <div class="mLigne">
+          <input type="number" id="mHaut" min="13" max="38" step="0.5" value="13" inputmode="decimal"><span>cm</span>
+          <button class="mGo" id="mAller">Aller à cette hauteur</button>
+          <button class="mStop" id="mStop">Stop</button>
+        </div>
+        <div class="mInfo">Intervalle possible : <b>13 à 38 cm</b> (course du step). Le test, lui, ne dépasse pas 35 cm.<br>
+          Hauteur actuelle : <b id="mPos">—</b> · <span id="mEtat"></span></div>
+      </div>
+    </details>
     <details><summary>Journal de communication avec le step</summary><pre id="log1"></pre></details>
     <div style="text-align:right;margin-top:16px"><button class="go" style="min-width:0;padding-left:30px;gap:20px" id="btnFermer">Fermer <i>✓</i></button></div>
   </div>
@@ -413,7 +430,26 @@ function recevoir(ligne, source){
 const CT = CARDIOTEST;
 const fr = (x, d = 2) => x.toFixed(d).replace(".", ",");
 function montrer(id){ document.querySelectorAll(".ecran").forEach(e => e.classList.toggle("on", e.id === id)); scrollTo(0, 0); }
-$("btnReglages").onclick = () => $("voile").classList.add("on");
+$("btnReglages").onclick = () => { $("voile").classList.add("on"); majManuel(true); };
+
+// ---- Hauteur manuelle (phase de prototypage) : envoie H<mm> au step, dans sa course 13–38 cm
+const MANUEL_MIN = 13, MANUEL_MAX = 38;
+function majManuel(initial){
+  const pos = etatStep.pos;
+  $("mPos").textContent = pos === null ? "—" : fr(pos / 10, 1) + " cm";
+  const e = { MONTEE: "le step monte", DESCENTE: "le step descend", ATTEINT: "hauteur atteinte", STOP: "arrêté", URGENCE: "urgence" }[etatStep.etat];
+  $("mEtat").textContent = test.enCours ? "indisponible pendant un test" : (e || (demo() ? "mode démo" : step.ok ? "step connecté" : "step non connecté"));
+  if(initial && pos !== null) $("mHaut").value = Math.round(pos / 5) / 2;
+}
+setInterval(() => { if($("voile").classList.contains("on")) majManuel(false); }, 300);
+$("mAller").onclick = async () => {
+  if(test.enCours){ toast("Impossible pendant un test"); return; }
+  const cm = parseFloat(String($("mHaut").value).replace(",", "."));
+  if(!(cm >= MANUEL_MIN && cm <= MANUEL_MAX)){ toast(`Hauteur entre ${MANUEL_MIN} et ${MANUEL_MAX} cm`); return; }
+  if(!demo() && !step.ok){ await step.ouvrir(); if(!step.ok) return; }
+  etatStep.etat = ""; await envoyer("H" + Math.round(cm * 10));
+};
+$("mStop").onclick = () => { if(demo() || step.ok) envoyer("S"); };
 $("btnFermer").onclick = () => $("voile").classList.remove("on");
 $("voile").onclick = e => { if(e.target === $("voile")) $("voile").classList.remove("on"); };
 
