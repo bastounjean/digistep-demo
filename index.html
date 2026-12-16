@@ -358,7 +358,12 @@ function majEtatStep(){
 }
 $("demo").onchange = () => { if(test.enCours){ $("demo").checked = !$("demo").checked; toast("Impossible pendant un test"); return; } majEtatStep(); };
 majEtatStep();
-async function envoyer(cmd){
+// Dernière commande de hauteur : relancée si l'ESP32 répond « capteur de hauteur indisponible »
+// (le step n'a pas bougé : on peut réessayer sans risque).
+const RELANCES_H = 3;
+let relanceH = null;
+async function envoyer(cmd, relance){
+  if(cmd[0] === "H" && !relance) relanceH = { cmd, essais: 0 };
   if(demo()){ log("→ [démo] " + cmd); simu.commande(cmd); return true; }
   return step.envoyer(cmd);
 }
@@ -375,7 +380,18 @@ function recevoir(ligne, source){
   const cle = ligne.slice(0, i).trim().toUpperCase(), val = ligne.slice(i + 1).trim();
   if(cle === "POS"){ const n = parseFloat(val); if(!isNaN(n)){ etatStep.pos = n; $("vHaut").textContent = Math.round(n); } }
   else if(cle === "ETAT"){ etatStep.etat = val.toUpperCase(); }
-  else if(cle === "ERR"){ toast("DigiStep : " + val); if(test.enCours) alerteTest("Erreur du step : " + val); }
+  else if(cle === "ERR"){
+    const r = relanceH;
+    if(test.enCours && !test.annule && /indisponible/i.test(val) && r && r.essais < RELANCES_H){
+      r.essais++;
+      toast(`Capteur de hauteur indisponible — nouvel essai ${r.essais}/${RELANCES_H}`);
+      log(`   capteur indisponible : nouvel essai ${r.essais}/${RELANCES_H} dans 1 s`);
+      setTimeout(() => { if(test.enCours && !test.annule && relanceH === r){ etatStep.etat = ""; envoyer(r.cmd, true); } }, 1000);
+      return;
+    }
+    toast("DigiStep : " + val);
+    if(test.enCours) alerteTest("Erreur du step : " + val + (r && r.essais ? ` (après ${r.essais} nouveaux essais)` : ""));
+  }
 }
 
 
