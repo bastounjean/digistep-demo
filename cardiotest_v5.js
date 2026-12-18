@@ -110,7 +110,7 @@ const CARDIOTEST = (() => {
   // METs si le palier était l'effort maximal (palier entier, « Très difficile », 0 s de plus : ratio 1)
   const metsSiMax = P => P * 0.87 * FACTEUR + 1;
   // Puissance retenue d'un palier : la puissance réelle si la cadence a été mesurée, sinon la puissance demandée
-  const puissanceRetenue = p => (p.puissanceReelle > 0 ? p.puissanceReelle : p.puissance);
+  const puissanceRetenue = p => (p.puissanceReelle != null ? p.puissanceReelle : p.puissance);
 
   // Enregistre la cadence réelle d'un palier (moyenne des mesures de 5 à 45 s) et en déduit la puissance réelle
   function mesurer(p, mesures) {

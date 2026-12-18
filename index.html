@@ -57,6 +57,7 @@
   .interrupteur span::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .2s}
   .interrupteur input:checked + span{background:linear-gradient(90deg,var(--o1),var(--o2))}
   .interrupteur input:checked + span::after{left:25px}
+  .interrupteur.foncé{margin-top:14px;color:var(--ink);text-align:left} .interrupteur.foncé span{background:#cfc8e2}
   .interrupteur div{text-align:left}
   .interrupteur small{display:block;font-weight:500;font-size:11px;opacity:.8}
   .puce.demo{background:linear-gradient(90deg,var(--o1),var(--o2))}
@@ -242,8 +243,8 @@
       <div class="step"><div class="pas" id="p0"></div><div class="pas" id="p1"></div><div class="plateau"></div><div class="pied" style="left:8%"></div><div class="pied" style="right:8%"></div><div class="pas" id="p2"></div><div class="pas" id="p3"></div></div>
       <div class="stats">
         <div>Cadence à suivre<b id="vCible">—</b></div>
-        <div>Votre cadence<b id="vReel">—</b></div>
-        <div>Moyenne 5–45 s<b id="vMoy">—</b></div>
+        <div class="siCapteurs">Votre cadence<b id="vReel">—</b></div>
+        <div class="siCapteurs">Moyenne 5–45 s<b id="vMoy">—</b></div>
         <div>Hauteur du step<b><span id="vHaut">—</span> mm</b></div>
       </div>
       <div class="verdict" id="verdict"></div>
@@ -284,6 +285,7 @@
     <div class="question" style="margin:0 0 6px">Réglages</div>
     <div class="note">Le protocole est fixe : 45 s d'effort, 30 s de repos (10 s de réponse + 20 s de réglage du step), hauteur (35 cm maximum) et cadence calculées par l'algorithme de D. Mercier. Le mode démo s'active sur l'écran d'accueil.</div>
     <button class="lien" style="color:var(--v2);margin:0" id="btnExemple">Remplir avec l'exemple du tableur V5</button>
+    <label class="interrupteur foncé"><input type="checkbox" id="capteurs"><span></span><div>Capteurs de pas installés<small>Désactivé : la cadence n'est pas mesurée, le test suppose que le rythme est suivi</small></div></label>
     <details open id="manuel"><summary>Hauteur manuelle (prototype)</summary>
       <div class="manuel">
         <div class="mLigne">
@@ -301,7 +303,7 @@
 </div>
 <div class="toast" id="toast"></div>
 
-<script src="cardiotest_v5.js?v=2026-12-13"></script>
+<script src="cardiotest_v5.js?v=2026-12-18"></script>
 <script>
 /* =====================================================================
    PROTOCOLE (lignes de texte terminées par \n)
@@ -380,6 +382,14 @@ const presence = new Worker(URL.createObjectURL(new Blob(["setInterval(() => pos
 presence.onmessage = () => step.envoyer("P");
 
 const demo = () => $("demo").checked;
+// Capteurs de pas (FSR) : pas encore montés sur le prototype, donc désactivés par défaut. Choix gardé par le navigateur.
+// Sans eux, la cadence n'est pas mesurée : ni arrêt pour cadence trop basse, ni couleur, et la puissance demandée est retenue.
+try{ $("capteurs").checked = localStorage.getItem("capteursPas") === "1"; }catch(e){}
+$("capteurs").onchange = () => {
+  if(test.enCours){ $("capteurs").checked = !$("capteurs").checked; toast("Impossible pendant un test"); return; }
+  try{ localStorage.setItem("capteursPas", $("capteurs").checked ? "1" : "0"); }catch(e){}
+};
+const avecCapteurs = () => demo() || $("capteurs").checked;   // en démo, les pas sont simulés
 // En mode démo, le step et la personne sur le step sont simulés ; les réponses restent celles de l'utilisateur.
 function majEtatStep(){
   const d = demo();
@@ -584,7 +594,8 @@ $("btnLancer").onclick = async () => {
 
 async function demarrer(p){
   const plan = CT.demarrer(p.est.ccr);
-  Object.assign(test, { enCours:true, annule:false, conclusion:false, plan, p, csv:[], courant:null, phase:"", resultat:null, lecture:null });
+  document.querySelectorAll(".siCapteurs").forEach(e => e.style.display = avecCapteurs() ? "" : "none");
+  Object.assign(test, { enCours:true, capteurs:avecCapteurs(), annule:false, conclusion:false, plan, p, csv:[], courant:null, phase:"", resultat:null, lecture:null });
   if(demo()) simu.reset(p.hBas);
   montrer("eTest"); cacherCarte();
   try{
@@ -725,7 +736,7 @@ function demanderSecondes(){
 function montrerCalcul(pal, s){
   const a = $("algoRes"); a.style.display = "block";
   const aug = Math.round((NIV(pal.difficulte).progression - 1) * 100);
-  a.innerHTML = `Palier ${s.n} : step à <b>${fr(s.hauteurCm, 1)} cm</b>, <b>${Math.round(s.cadence)} mpm</b> — puissance réelle du palier ${pal.n} (${fr(CT.puissanceRetenue(pal), 3)} W/kg) +${aug} %
+  a.innerHTML = `Palier ${s.n} : step à <b>${fr(s.hauteurCm, 1)} cm</b>, <b>${Math.round(s.cadence)} mpm</b> — puissance${test.capteurs ? " réelle" : ""} du palier ${pal.n} (${fr(CT.puissanceRetenue(pal), 3)} W/kg) +${aug} %
     <small>${fr(s.puissance, 3)} W/kg (${fr(s.metsPalier)} METs). Algorithme D. Mercier : hauteur calculée pour obtenir la cadence prévue à ce palier${s.horsPlage ? ` (${Math.round(s.cadencePrevue)} mpm impossible dans la course du step : cadence recalculée)` : ""}.</small>`;
 }
 function montrerFin(raison){ const a = $("algoRes"); a.style.display = "block"; a.innerHTML = `<b>Fin du test</b> : ${raison}.`; }
@@ -806,6 +817,7 @@ function teinteCentre(ecartPct, tolPct){
   c.classList.add("teinte");
 }
 function mesureCadence(v){
+  if(test.enCours && !test.capteurs) return;      // sans capteurs, l'ESP32 envoie toujours CAD:0
   if(!(v >= 0 && v < 400)) return;                // CAD:0 = la personne ne bouge plus
   $("vReel").textContent = Math.round(v);
   const s = test.courant; if(!s || (test.phase !== "effort" && test.phase !== "prep")) return;
@@ -886,7 +898,7 @@ function calculsPaliers(){
   const lignes = faits.map((s, i) => {
     const prec = faits[i - 1], x = siMax(s), tol = CT.tolerance(s.cadence);
     const origine = !prec ? `50 % de la capacité estimée : (${fr(test.p.est.ccr)} − 1) / ${fr(CT.FACTEUR, 3)} × 0,5`
-      : `puissance réelle du palier ${prec.n} ${fr(CT.puissanceRetenue(prec), 3)} × ${fr(NIV(prec.difficulte).progression, 2)} (« ${NIV(prec.difficulte).lib} »)`;
+      : `puissance${test.capteurs ? " réelle" : ""} du palier ${prec.n} ${fr(CT.puissanceRetenue(prec), 3)} × ${fr(NIV(prec.difficulte).progression, 2)} (« ${NIV(prec.difficulte).lib} »)`;
     const mesure = s.cadenceReelle == null ? "cadence réelle non mesurée : puissance demandée retenue"
       : `cadence réelle (moyenne de ${CT.MESURE_DEBUT} à ${Math.min(45, s.temps)} s) ${fr(s.cadenceReelle, 1)} mpm, écart ${s.ecartReel >= 0 ? "+" : ""}${fr(s.ecartReel * 100, 1)} % → puissance réelle <b>${fr(s.puissanceReelle, 3)} W/kg</b>`;
     return `<li><b>Palier ${s.n}</b> — puissance demandée ${fr(s.puissance, 3)} W/kg (${origine})<br>
@@ -903,7 +915,7 @@ function terminer(res, raison){
   test.enCours = false; test.courant = null; test.phase = ""; metronome(0); cacherReglage();
   cacherCarte();
   test.resultat = res; test.lecture = null;
-  $("finSous").textContent = res ? "Le step redescend en position basse. Le détail de votre évaluation est ci-dessous." : (raison || "") + " — le step redescend en position basse.";
+  $("finSous").textContent = res ? "Le step redescend en position basse. Le détail de votre évaluation est ci-dessous." + (test.capteurs ? "" : " Cadence non mesurée (pas de capteurs de pas) : le résultat suppose que vous avez suivi le rythme.") : (raison || "") + " — le step redescend en position basse.";
   if(res){
     const r = test.p.r, l = CT.categorie(res.ccr, r.age, r.sexe), z = ZONES[l.indexZone];
     test.lecture = l;
@@ -922,7 +934,7 @@ function terminer(res, raison){
     $("finTitre").textContent = "BRAVO POUR VOTRE TEST";
     $("finCalc").innerHTML = `${raison}.<br>CCR estimée au départ : ${fr(test.p.est.ccr)} METs.<br>
       ${fr(res.ccr / l.cso * 100, 0)} % du Capital Santé Optimal (CSO = ${fr(l.cso)} METs pour ${r.age} ans, ${r.sexe === 0 ? "femme" : "homme"}) — minimum requis ${fr(l.minimum)} METs.<br>
-      Puissance réelle atteinte (${regle}) : ${fr(res.w, 3)} W/kg × 0,87 × ratio « ${libDiff} » ${fr(res.ratio, 3)} = ${fr(res.wReel, 3)} W/kg → × ${fr(CT.FACTEUR, 3)} + 1 = <b>${fr(res.ccr)} METs</b>
+      Puissance ${test.capteurs ? "réelle" : "supposée"} atteinte (${regle}) : ${fr(res.w, 3)} W/kg × 0,87 × ratio « ${libDiff} » ${fr(res.ratio, 3)} = ${fr(res.wReel, 3)} W/kg → × ${fr(CT.FACTEUR, 3)} + 1 = <b>${fr(res.ccr)} METs</b>
       ${res.palier1Seul && res.duree < 12 ? `<br><b style="color:var(--rouge)">Arrêt dans les 12 premières secondes du palier 1 : résultat seulement indicatif.</b>` : ""}
       ${calculsPaliers()}`;
   } else {
